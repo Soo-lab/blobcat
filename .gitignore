@@ -1,0 +1,4 @@
+.build/
+.build-*/
+BlobCat.app/
+.DS_Store
