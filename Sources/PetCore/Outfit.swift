@@ -99,21 +99,66 @@ public enum Outfit: String, CaseIterable {
         switch self {
         case .newYear: return ["...y...", "...p...", "..pyp..", "..bbb..", ".pypyp.", ".bbbbb."]
         case .lunarNewYear: return ["....y....", "...rrr...", "..ryyyr..", ".rrrrrrr.", "yyyyyyyyy"]
-        case .valentines: return ["rr.rr...rr.rr", "rrrrr...rrrrr", ".rrr.....rrr.", "..r.......r..", "...k.....k...", "...kkkkkkk..."]
+        case .valentines: return [".rr.rr.....rr.rr.", "rrrrrrr...rrrrrrr", ".rrrrr.....rrrrr.", "..rrr.......rrr..", "...r.........r...", "....k.......k....", "....kkkkkkkkk...."]
         case .stPatricks: return ["..ggggg..", "..ggggg..", "..ggggg..", "..kkykk..", "ggggggggg"]
-        case .aprilFools: return ["rrr.bbb", "...y...", "..rgb..", ".rrggb.", "rrgggbb"]
+        case .aprilFools: return ["rrrr.bbbb", ".rr.y.bb.", "...ryg...", "..rrygg..", ".rrryggg.", "bbbbbbbbb"]
         case .easter: return [".ww...ww.", ".wr...rw.", ".wr...rw.", ".wr...rw.", ".ww...ww.", "..wwwww.."]
-        case .eid: return ["...yyy...", "..yy.....", "..yy...y.", "..yy.....", "...yyy..."]
-        case .earthDay: return ["gg...gg", "ggg.ggg", ".ggggg.", "...g...", "...n..."]
+        case .eid: return ["....yyyy.....", "..yyyy.......", ".yyyy.....y..", ".yyy.....yyy.", ".yyyy.....y..", "..yyyy.......", "....yyyy....."]
+        case .earthDay: return [".gg.....gg.", "gggg.r.gggg", "ggggryrgggg", ".gggwrwggg.", "...ggggg...", "....nnn...."]
         case .cincoDeMayo: return ["....yyy....", "....yyy....", "....rgr....", "yyyyyyyyyyy", ".y.......y."]
         case .pride: return ["rrrrrrrrr", "ooooooooo", "yyyyyyyyy", "ggggggggg", "bbbbbbbbb", "ppppppppp"]
         case .independenceDay: return [".bbbbb.", ".bwbwb.", ".rwrwr.", ".rwrwr.", "bbbbbbb"]
         case .halloween: return [".....k.....", "....kk.....", "....kkk....", "...kkkkk...", "...ooooo...", "kkkkkkkkkkk"]
-        case .diwali: return ["...y...", "..yoy..", "..ooo..", "rrrrrrr", ".nnnnn."]
+        case .diwali: return ["....y....", "...yoy...", "..yooooy.", "...ooo...", "rrrrrrrrr", ".ryryryr.", "..nnnnn.."]
         case .thanksgiving: return ["..kkkkk..", "..kkkkk..", "..kkkkk..", "..nyyyn..", "kkkkkkkkk"]
         case .hanukkah: return ["y.y.y.y.y", "w.w.w.w.w", "b.b.b.b.b", "bbbbbbbbb", "....b....", "..bbbbb.."]
         case .christmas: return [".......ww", ".....rrww", "...rrrrr.", "..rrrrrr.", ".rrrrrrr.", "wwwwwwwww"]
         case .weekend: return ["kkkkkkkkkkk", "kwkkk.kwkkk", ".kkk...kkk."]
+        }
+    }
+
+    /// Two rows of a repeating pattern round the neck: scarf, garland, beads.
+    private var band: (String, String) {
+        switch self {
+        case .newYear: return ("yp", "py")
+        case .lunarNewYear: return ("r", "yr")
+        case .valentines: return ("rw", "r")
+        case .stPatricks: return ("g", "gw")
+        case .aprilFools: return ("rybg", "bgry")
+        case .easter: return ("pygb", "w")
+        case .eid: return ("g", "yg")
+        case .earthDay: return ("gb", "bg")
+        case .cincoDeMayo: return ("grw", "wgr")
+        case .pride: return ("roygbp", "oygbpr")
+        case .independenceDay: return ("rw", "b")
+        case .halloween: return ("ok", "ko")
+        case .diwali: return ("oy", "yr")
+        case .thanksgiving: return ("w", "wwk")
+        case .hanukkah: return ("bw", "wb")
+        case .christmas: return ("rrgg", "ggrr")
+        case .weekend: return ("b", "b")
+        }
+    }
+
+    /// Small shapes floating around the pet, and their colors.
+    private var sparkle: (shape: [String], colors: String) {
+        let confetti = ["#.", ".#"], star = [".#.", "###", ".#."], heart = ["#.#", "###", ".#."]
+        switch self {
+        case .newYear, .aprilFools, .pride: return (confetti, "rygb")
+        case .lunarNewYear: return (["###", "###", ".y."], "r")
+        case .valentines: return (heart, "rp")
+        case .stPatricks: return ([".#.", "###", ".#.", "#.."], "g")
+        case .easter: return ([".#.", "###", "###", ".#."], "pyb")
+        case .eid: return (star, "y")
+        case .earthDay: return (["##.", "###", ".##"], "g")
+        case .cincoDeMayo: return (confetti, "gwr")
+        case .independenceDay: return (star, "rwb")
+        case .halloween: return (["#...#", "#####", ".#.#."], "kp")
+        case .diwali: return ([".y.", "###", ".n."], "or")
+        case .thanksgiving: return (["##.", "###", ".#n"], "on")
+        case .hanukkah: return (star, "by")
+        case .christmas: return (["#.#", ".#.", "#.#"], "wb")
+        case .weekend: return (["..##", "..#.", "###.", "###."], "by")
         }
     }
 
@@ -136,13 +181,39 @@ public enum Outfit: String, CaseIterable {
         let width = lines[0].count * unit, height = lines.count * unit
         let left = sum / max(count, 1) - width / 2
         let y0 = self == .weekend
-            ? top + (bottom - top) * 2 / 5 - height / 2
+            ? top + (bottom - top) / 2 - height / 2
             : max(0, top + 2 * unit - height)          // stays on screen when there is no headroom
         var out = frame
+        /// Only fills empty pixels, so nothing covers the face.
+        func scatter(_ x: Int, _ y: Int, _ color: Character) {
+            for (dy, row) in sparkle.shape.enumerated() {
+                for (dx, mark) in row.enumerated() where mark != "." {
+                    let ink = Self.colors[mark] ?? Self.colors[color]!
+                    for py in 0..<unit {
+                        for px in 0..<unit where out[x + dx * unit + px, y + dy * unit + py] == 0 {
+                            out[x + dx * unit + px, y + dy * unit + py] = ink
+                        }
+                    }
+                }
+            }
+        }
+        // The neck band follows the body's outline, so it fits any art.
+        let neck = top + (bottom - top) * 7 / 10
+        for (row, pattern) in [band.0, band.1].enumerated() {
+            let inks = pattern.map { Self.colors[$0]! }
+            for y in neck + row * unit..<neck + (row + 1) * unit {
+                for x in 0..<frame.width where frame[x, y] != 0 { out[x, y] = inks[x / unit % inks.count] }
+            }
+        }
         for y in 0..<height {
             for x in 0..<width {
                 if let color = Self.colors[lines[y / unit][x / unit]] { out[left + x, y0 + y] = color }
             }
+        }
+        let spots = [(1, 2), (19, 1), (0, 10), (21, 9), (2, 16), (20, 15)]
+        let inks = Array(sparkle.colors)
+        for (i, spot) in spots.enumerated() {
+            scatter(spot.0 * frame.width / Sprite.width, spot.1 * unit, inks[i % inks.count])
         }
         return out
     }
