@@ -22,6 +22,33 @@ enum ArtFile {
         return canvas(image).split(into: layout.count)
     }
 
+    /// Accepts a picture of any size. One that already is a frame or a strip is used
+    /// as it is; anything else becomes a single frame, with its background removed.
+    static func importImage(_ url: URL) throws -> (frames: [PixelCanvas], converted: Bool) {
+        let data = try Data(contentsOf: url)
+        guard let image = NSBitmapImageRep(data: data)?.cgImage else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        if let layout = SkinLayout.frames(width: image.width, height: image.height),
+           layout.height <= Sprite.height * SkinLayout.maxResolution {
+            return (canvas(image).split(into: layout.count), false)
+        }
+        // Very large pictures are shrunk first so that converting stays quick.
+        var source = canvas(image)
+        let longest = max(source.width, source.height)
+        if longest > 1024 {
+            source = source.resized(width: max(1, source.width * 1024 / longest),
+                                    height: max(1, source.height * 1024 / longest))
+        }
+        let scale = SkinLayout.resolution(holding: source.width, source.height)
+        guard let frame = Pixelator.pixelate(source, scale: scale) else { throw NothingFound() }
+        return ([frame], true)
+    }
+
+    struct NothingFound: LocalizedError {
+        var errorDescription: String? { "Only background was found in this picture." }
+    }
+
     static func write(_ frames: [PixelCanvas], to url: URL) throws {
         let image = self.image(PixelCanvas.strip(frames))
         guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])

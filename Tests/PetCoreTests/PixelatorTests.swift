@@ -21,6 +21,9 @@ private func content(_ c: PixelCanvas) -> (x: ClosedRange<Int>, y: ClosedRange<I
 }
 
 func pixelatorTests() {
+    check(SkinLayout.resolution(holding: 10, 15) == 1, "small picture stays 24x20")
+    check(SkinLayout.resolution(holding: 40, 30) == 2, "bigger picture gets a bigger frame")
+    check(SkinLayout.resolution(holding: 554, 554) == SkinLayout.maxResolution, "large picture is capped")
     do {
         var picture = PixelCanvas(width: 200, height: 200)
         for y in 40..<160 { for x in 50..<150 { picture[x, y] = 0xFF8800FF } }

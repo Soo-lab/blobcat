@@ -4,11 +4,11 @@ import PetCore
 
 /// The "Draw Art" window. Unlike the pet it is a normal window that takes the keyboard.
 final class EditorWindowController: NSObject, NSWindowDelegate, NSApplicationDelegate {
-    private let pet: PetController
+    private let pet: PetGroup
     private var window: NSWindow?
     private var model: EditorModel?
 
-    init(pet: PetController) {
+    init(pet: PetGroup) {
         self.pet = pet
         super.init()
         NSApp.delegate = self

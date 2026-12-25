@@ -15,7 +15,14 @@ final class PetController {
     var isMuted = UserDefaults.standard.bool(forKey: "muted") {
         didSet { UserDefaults.standard.set(isMuted, forKey: "muted") }
     }
-    let skin = Skin()
+    private let skin: Skin
+    /// Only the first pet speaks, so several pets do not repeat every message.
+    private let isFirst: Bool
+    let id = UUID()
+    var onLeft: () -> Void = {}
+    /// Recent drag positions, for working out how hard the pet was thrown.
+    private var trail: [(time: Double, origin: NSPoint)] = []
+    private var spaceObserver: NSObjectProtocol?
     private let bubble = Bubble()
     private let panel: PetPanel
     private let view: PetView
@@ -35,7 +42,9 @@ final class PetController {
         NSSize(width: CGFloat(Sprite.width) * scale, height: CGFloat(Sprite.height) * scale)
     }
 
-    init() {
+    init(skin: Skin, isFirst: Bool) {
+        self.skin = skin
+        self.isFirst = isFirst
         let saved = UserDefaults.standard.double(forKey: "scale")
         let initial = saved >= 2 ? CGFloat(saved) : 4
         let size = NSSize(width: CGFloat(Sprite.width) * initial, height: CGFloat(Sprite.height) * initial)
@@ -44,14 +53,32 @@ final class PetController {
         panel.contentView = view
 
         let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        model = PetModel(x: screen.midX - size.width / 2, y: screen.minY, width: size.width)
+        // Extra pets drop in somewhere along the screen.
+        let x = isFirst ? screen.midX - size.width / 2
+            : Double.random(in: screen.minX...max(screen.minX, screen.maxX - size.width))
+        model = PetModel(x: x, y: screen.minY + (isFirst ? 0 : 160), width: size.width)
+        model.appear()
 
         view.onGrab = { [unowned self] in model.grab(); tick() }
         view.onDrag = { [unowned self] origin in
             model.drag(toX: origin.x, y: origin.y)
             panel.setFrameOrigin(origin)
+            let now = ProcessInfo.processInfo.systemUptime
+            trail = trail.filter { now - $0.time < 0.12 } + [(now, origin)]
         }
-        view.onRelease = { [unowned self] in model.release(); tick() }
+        view.onRelease = { [unowned self] in
+            let now = ProcessInfo.processInfo.systemUptime
+            let recent = trail.filter { now - $0.time < 0.12 }
+            trail = []
+            if let first = recent.first, let last = recent.last, last.time - first.time > 0.01 {
+                let dt = last.time - first.time
+                model.release(velocityX: (last.origin.x - first.origin.x) / dt,
+                              velocityY: (last.origin.y - first.origin.y) / dt)
+            } else {
+                model.release()
+            }
+            tick()
+        }
         view.onClick = { [unowned self] in model.pet(); tick() }
     }
 
@@ -59,12 +86,68 @@ final class PetController {
         tick()
         updateVisibility()
         // Check at once on a space change instead of waiting for the next refresh.
-        NSWorkspace.shared.notificationCenter.addObserver(
+        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [unowned self] _ in
             fullScreenCheckedAt = -.infinity
             tick()
         }
+    }
+
+    func leave() {
+        model.leave()
+        tick()
+    }
+
+    func mourn(at x: Double) {
+        model.mourn(at: x)
+        tick()
+    }
+
+    func seek(snackAt x: Double) {
+        model.seek(snackAt: x - size.width / 2)
+        tick()
+    }
+
+    func eat() {
+        model.eat()
+        tick()
+    }
+
+    func exclaim(_ text: String) {
+        model.exclaim(text)
+        tick()
+    }
+
+    var isSeeking: Bool { model.isSeeking }
+    var centerX: Double { model.x + size.width / 2 }
+    var floorY: Double { model.y }
+
+    func close() {
+        timer?.invalidate()
+        if let spaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver) }
+        bubble.update(text: nil, above: panel.frame)
+        panel.orderOut(nil)
+    }
+
+    var peer: Social.Peer {
+        Social.Peer(x: model.x, y: model.y, width: size.width, isFree: isVisible && model.isSociable,
+                    heading: model.state == .walk ? (model.facingRight ? 1 : -1) : 0)
+    }
+
+    func bump(direction: Double) {
+        model.bump(direction: direction)
+        tick()
+    }
+
+    func join(_ part: Meeting.Part, at x: Double) {
+        model.join(part, at: x)
+        tick()
+    }
+
+    func walk(toward x: Double) {
+        model.walk(toward: x)
+        tick()
     }
 
     func handle(_ event: PetEvent) {
@@ -133,8 +216,8 @@ final class PetController {
         }
     }
 
-    func reloadSkin() {
-        skin.reload()
+    /// After the shared art changed.
+    func redraw() {
         drawn = nil
         tick()
     }
@@ -166,7 +249,15 @@ final class PetController {
 
         let frame = Int(animationTime * Sprite.framesPerSecond(model.state))
         let next = (state: model.state, frame: frame, right: model.facingRight)
-        if drawn == nil || drawn! != next {
+        if let effect = model.effect {
+            // Effects change every tick, so they are drawn afresh and not cached.
+            let base = skin.frame(next.state, index: next.frame, facingRight: next.right)
+            let art = effect.apply(to: ArtFile.canvas(base.image), time: model.effectTime)
+            let frame = Frame(image: ArtFile.image(art), mirrored: false)
+            current = frame
+            view.layer?.contents = frame.image
+            drawn = nil
+        } else if drawn == nil || drawn! != next {
             drawn = next
             let art = skin.frame(next.state, index: next.frame, facingRight: next.right)
             current = art
@@ -176,9 +267,11 @@ final class PetController {
         let origin = NSPoint(x: model.x.rounded(), y: model.y.rounded())
         if model.state != .dragged && panel.frame.origin != origin { panel.setFrameOrigin(origin) }
 
-        bubble.update(text: isMuted || !isVisible ? nil : model.message, above: panel.frame)
+        let speaks = isFirst || model.isInteracting
+        bubble.update(text: isMuted || !isVisible || !speaks ? nil : model.message, above: panel.frame)
         updateClickThrough()
         schedule()
+        if model.hasLeft { onLeft() }
     }
 
     /// Only opaque sprite pixels accept the mouse; everything else passes through.
@@ -197,9 +290,10 @@ final class PetController {
         switch model.state {
         case _ where !isVisible: interval = 1.0 / 2
         case .falling, .dragged: interval = 1.0 / 30
+        case _ where model.effect != nil: interval = 1.0 / 15
         case .walk: interval = 1.0 / 15
         case .sleep: interval = 1.0 / 5
-        case .idle, .landing, .happy, .worried, .celebrate, .sulk: interval = 1.0 / 10
+        case .idle, .landing, .happy, .worried, .celebrate, .sulk, .greet: interval = 1.0 / 10
         }
         if interval == timerInterval { return }
         timerInterval = interval

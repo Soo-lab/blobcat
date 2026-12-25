@@ -9,6 +9,14 @@ public enum SkinLayout {
         return (frameWidth, height, width / frameWidth)
     }
 
+    /// The largest frame multiple the editor can reasonably handle (144x120).
+    public static let maxResolution = 6
+
+    /// The smallest resolution that holds a picture without shrinking it, else the largest.
+    public static func resolution(holding width: Int, _ height: Int) -> Int {
+        (1..<maxResolution).first { width <= Sprite.width * $0 - 2 && height <= 17 * $0 } ?? maxResolution
+    }
+
     /// States to try in order when a skin lacks a file for `state`.
     public static func candidates(for state: PetState) -> [PetState] {
         switch state {
@@ -16,6 +24,7 @@ public enum SkinLayout {
         case .falling, .landing: return [state, .dragged, .idle]
         case .celebrate: return [state, .happy, .idle]
         case .sulk: return [state, .worried, .idle]
+        case .greet: return [state, .happy, .idle]
         case .walk, .sleep, .happy, .worried, .dragged: return [state, .idle]
         }
     }

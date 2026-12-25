@@ -20,8 +20,7 @@ if let status = CommandLineTool.run(Array(arguments.dropFirst())) { exit(status)
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)    // no Dock icon, no focus stealing
 
-let pet = PetController()
-pet.start()
+let pet = PetGroup()
 
 let menu = MenuController(pet: pet)
 let monitor = SystemMonitor { pet.handle($0) }

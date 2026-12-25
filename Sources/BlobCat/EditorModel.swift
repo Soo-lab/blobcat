@@ -129,13 +129,15 @@ final class EditorModel: ObservableObject {
 
     func importPNG() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.png]
-        panel.message = "Choose one frame, or a strip of frames side by side, for “\(state)”."
+        panel.allowedContentTypes = [.image]
+        panel.message = "Choose any picture, or a strip of frames side by side, for “\(state)”."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            let frames = try ArtFile.read(url)
-            change { $0.replaceFrames(frames) }
-            status = "Imported. Press Save to use it."
+            let art = try ArtFile.importImage(url)
+            change { $0.replaceFrames(art.frames) }
+            status = art.converted
+                ? "Converted to one frame. Auto-Animate All makes the rest."
+                : "Imported. Press Save to use it."
         } catch {
             show("Could not import", error)
         }

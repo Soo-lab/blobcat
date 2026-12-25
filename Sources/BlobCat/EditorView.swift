@@ -150,7 +150,7 @@ struct EditorView: View {
             Divider()
             Button("Auto-Animate All…") { confirmingAnimate = true }
                 .help("Make every animation from the current frame")
-            Button("Import PNG…") { model.importPNG() }
+            Button("Import Image…") { model.importPNG() }
             Button("Load Built-in Art") { model.loadBuiltIn() }
             Button("Remove Saved Art…") { confirmingRemove = true }
                 .disabled(!model.hasOwnFile(model.state))

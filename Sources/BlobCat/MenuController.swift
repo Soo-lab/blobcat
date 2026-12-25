@@ -9,13 +9,13 @@ final class MenuController: NSObject, NSMenuDelegate {
     ]
 
     /// Dragged, falling and landing are seen by picking the pet up.
-    private static let playable: [PetState] = [.idle, .walk, .sleep, .happy, .worried, .celebrate, .sulk]
+    private static let playable: [PetState] = [.idle, .walk, .sleep, .happy, .worried, .celebrate, .sulk, .greet]
 
-    private let pet: PetController
+    private let pet: PetGroup
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let editor: EditorWindowController
 
-    init(pet: PetController) {
+    init(pet: PetGroup) {
         self.pet = pet
         editor = EditorWindowController(pet: pet)
         super.init()
@@ -39,6 +39,10 @@ final class MenuController: NSObject, NSMenuDelegate {
             entry.state = pet.scale == size.scale ? .on : .off
             return entry
         }))
+        menu.addItem(submenu("Pets (\(pet.count))", petItems()))
+        let snack = item("Give Snack", #selector(giveSnack))
+        snack.isEnabled = !pet.isHidden
+        menu.addItem(snack)
         menu.addItem(submenu("Play Animation", Self.playable.map { state in
             let entry = item("\(state)".capitalized, #selector(playAnimation(_:)))
             entry.representedObject = state
@@ -72,6 +76,36 @@ final class MenuController: NSObject, NSMenuDelegate {
 
     @objc private func playAnimation(_ sender: NSMenuItem) {
         if let state = sender.representedObject as? PetState { pet.preview(state) }
+    }
+
+    private func petItems() -> [NSMenuItem] {
+        let add = item("Add Pet", #selector(addPet))
+        add.isEnabled = pet.count < PetGroup.maxCount
+        let remove = item("Remove Pet", #selector(removePet))
+        remove.isEnabled = pet.count > 1
+        let call = item("Call Pets Together", #selector(callPets))
+        call.isEnabled = pet.count > 1 && !pet.isHidden
+        let kinds = submenu("Interact", Meeting.allCases.map { meeting in
+            let entry = item(meeting.title, #selector(interact(_:)))
+            entry.representedObject = meeting
+            return entry
+        } + [item("Bump", #selector(bumpPets))])
+        kinds.isEnabled = call.isEnabled
+        return [add, remove, .separator(), call, kinds]
+    }
+
+    @objc private func giveSnack() { pet.giveSnack() }
+
+    @objc private func addPet() { pet.add() }
+
+    @objc private func removePet() { pet.remove() }
+
+    @objc private func callPets() { pet.callTogether() }
+
+    @objc private func bumpPets() { pet.forceBump() }
+
+    @objc private func interact(_ sender: NSMenuItem) {
+        if let meeting = sender.representedObject as? Meeting { pet.callTogether(meeting) }
     }
 
     @objc private func toggleHidden() { pet.setHidden(!pet.isHidden) }

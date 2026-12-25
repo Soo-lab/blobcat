@@ -1,29 +1,17 @@
 import AppKit
+import PetCore
 
-/// Speech bubble above the pet: its own panel, which the mouse passes straight through.
+/// Pixel-art speech bubble: its own panel, which the mouse passes straight through.
 final class Bubble {
-    private static let maxTextWidth: CGFloat = 200
-    private static let padding = NSSize(width: 10, height: 7)
-
-    private lazy var label: NSTextField = {
-        let label = NSTextField(wrappingLabelWithString: "")
-        label.isSelectable = false
-        label.alignment = .center
-        label.font = .systemFont(ofSize: 12, weight: .medium)
-        label.textColor = Bubble.color(0xCDD6F4)                    // text
-        return label
-    }()
+    /// Screen points per bubble pixel. 1.5 is a whole 3 pixels on a Retina display.
+    private static let pixel: CGFloat = 1.5
 
     private lazy var panel: PetPanel = {
         let panel = PetPanel(size: NSSize(width: 10, height: 10))   // ignores the mouse
-        let back = NSView()
-        back.wantsLayer = true
-        back.layer?.backgroundColor = Bubble.color(0x1E1E2E).cgColor   // base
-        back.layer?.borderColor = Bubble.color(0xCBA6F7).cgColor       // mauve
-        back.layer?.borderWidth = 2
-        back.layer?.cornerRadius = 10
-        back.addSubview(label)
-        panel.contentView = back
+        let view = NSView()
+        view.wantsLayer = true
+        view.layer?.magnificationFilter = .nearest
+        panel.contentView = view
         return panel
     }()
 
@@ -40,37 +28,23 @@ final class Bubble {
         }
         if let shown, shown.text == text, shown.pet == petFrame { return }
 
-        if shown?.text != text { resize(for: text) }
-        move(to: petFrame)
+        let center = NSPoint(x: petFrame.midX, y: petFrame.midY)
+        let area = (NSScreen.screens.first { $0.frame.contains(center) } ?? NSScreen.main)?.visibleFrame ?? .zero
+        var art = PixelText.bubble(text)
+        var size = NSSize(width: CGFloat(art.width) * Self.pixel, height: CGFloat(art.height) * Self.pixel)
+        var origin = NSPoint(x: petFrame.midX - size.width / 2, y: petFrame.maxY)
+        if origin.y + size.height > area.maxY {             // no room: go below the pet
+            art = PixelText.bubble(text, tailUp: true)
+            origin.y = petFrame.minY - size.height
+        }
+        origin.x = min(max(origin.x, area.minX), area.maxX - size.width)
+        origin.y = min(max(origin.y, area.minY), area.maxY - size.height)
+        size = NSSize(width: CGFloat(art.width) * Self.pixel, height: CGFloat(art.height) * Self.pixel)
+
+        panel.setFrame(NSRect(origin: NSPoint(x: origin.x.rounded(), y: origin.y.rounded()), size: size),
+                       display: false)
+        panel.contentView?.layer?.contents = ArtFile.image(art)
         if shown == nil { panel.orderFrontRegardless() }
         shown = (text, petFrame)
-    }
-
-    private func resize(for text: String) {
-        label.stringValue = text
-        label.preferredMaxLayoutWidth = Self.maxTextWidth
-        let fit = label.sizeThatFits(NSSize(width: Self.maxTextWidth, height: .greatestFiniteMagnitude))
-        let inner = NSSize(width: ceil(fit.width), height: ceil(fit.height))
-        label.frame = NSRect(origin: NSPoint(x: Self.padding.width, y: Self.padding.height), size: inner)
-        panel.setContentSize(NSSize(width: inner.width + 2 * Self.padding.width,
-                                    height: inner.height + 2 * Self.padding.height))
-    }
-
-    /// Centred above the pet, kept on its screen; below the pet if there is no room.
-    private func move(to pet: NSRect) {
-        let size = panel.frame.size
-        var origin = NSPoint(x: pet.midX - size.width / 2, y: pet.maxY + 2)
-        let center = NSPoint(x: pet.midX, y: pet.midY)
-        if let area = (NSScreen.screens.first { $0.frame.contains(center) } ?? NSScreen.main)?.visibleFrame {
-            if origin.y + size.height > area.maxY { origin.y = pet.minY - size.height - 2 }
-            origin.x = min(max(origin.x, area.minX), area.maxX - size.width)
-            origin.y = min(max(origin.y, area.minY), area.maxY - size.height)
-        }
-        panel.setFrameOrigin(NSPoint(x: origin.x.rounded(), y: origin.y.rounded()))
-    }
-
-    private static func color(_ rgb: UInt32) -> NSColor {
-        NSColor(srgbRed: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255,
-                blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
 }

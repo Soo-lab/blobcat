@@ -68,17 +68,31 @@ The pet hides while its display shows something full screen, and comes back afte
 **Play Animation** in the menu shows any animation for 5 seconds. Otherwise they
 play only on their triggers. Apple AI art is drawn at 48x40.
 
+**Pets** adds up to four pets; they share the same art. When two come close they
+interact: hello, chat, dance, high five, squabble, nap or tag. **Call Pets
+Together** sends one over now, and **Interact** picks which one.
+
+Pets sparkle in when added and float away as ghosts when removed. A pet that had
+played with the removed one goes to look for it and cries. Fling a pet and it
+bounces and gets dizzy. **Give Snack** drops a cookie the pets race for.
+Pets walking into each other sometimes collide, bounce apart and see stars. These
+effects also apply to custom art.
+
 ## Your own pixel art
 
 Choose **Custom Art > Draw Art…** for the built-in editor: pick an animation,
 draw on the grid with the color wheel, then press **Save**. Pencil (P), eraser (E),
-fill (F), color picker (I), undo (Cmd+Z), frames, live preview and PNG import are
+fill (F), color picker (I), undo (Cmd+Z), frames, live preview and image import are
 there. A checkmark marks states with their own saved art.
 
 **Text to art:** type a description above the grid and press **Draw**; it replaces
 the current frame (Undo works). **Word rules** works offline with a fixed vocabulary,
 for example "black cat with a white belly". **Apple AI** uses Apple's on-device
 Image Playground and needs macOS 15.4 or later with Apple Intelligence turned on.
+
+**Import Image** takes a picture of any size. A frame or strip with 24x20
+proportions is used as it is; anything else is converted to one frame, with the
+plain background removed (up to 144x120).
 
 **Auto-Animate All** makes every animation from the frame you are looking at, then
 **Save All** writes them. It uses fixed rules (move, squash, stretch, small effects),

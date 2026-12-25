@@ -21,6 +21,12 @@ public enum AutoAnimator {
                 art.stamp(Glyph.z, on: &frame, right: 0, top: 3 - i)
                 return frame
             }
+        case .greet:
+            return [pose(), pose(dy: 1)].enumerated().map { i, pose in
+                var frame = pose
+                art.stamp(Glyph.heart, on: &frame, right: 0, top: i)
+                return frame
+            }
         case .happy:
             return [pose(w: 1, h: -2), pose(dy: 2)]
         case .worried:
@@ -59,6 +65,7 @@ public enum AutoAnimator {
         let rows: [String]
         let color: UInt32
 
+        static let heart = Glyph(rows: [".#.#.", "#####", ".###.", "..#.."], color: 0xF38BA8FF)
         static let z = Glyph(rows: ["####", "..#.", ".#..", "####"], color: 0x89B4FAFF)
         static let drop = Glyph(rows: [".#.", "###", "###", ".#."], color: 0x89DCEBFF)
         static let spark = Glyph(rows: [".#.", "###", ".#."], color: 0xF9E2AFFF)

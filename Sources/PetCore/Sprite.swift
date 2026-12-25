@@ -8,6 +8,7 @@ public struct Sprite: Equatable {
     /// Catppuccin Mocha colors, 0xRRGGBB.
     public enum Ink: UInt32 {
         case outline = 0x11111B   // crust
+        case heart = 0xF38BA8     // red
         case fur = 0xCBA6F7       // mauve
         case shade = 0xB4BEFE     // lavender
         case belly = 0xF5E0DC     // rosewater
@@ -45,7 +46,7 @@ public struct Sprite: Equatable {
     public static func framesPerSecond(_ state: PetState) -> Double {
         switch state {
         case .walk: return 8
-        case .dragged, .happy, .celebrate: return 6
+        case .dragged, .happy, .greet, .celebrate: return 6
         case .worried: return 4
         case .idle, .sleep, .sulk: return 2
         case .falling, .landing: return 1
@@ -58,7 +59,7 @@ public struct Sprite: Equatable {
         case .idle: return 20
         case .sleep: return 6
         case .walk, .worried, .celebrate, .sulk: return 4
-        case .dragged, .falling, .happy: return 2
+        case .dragged, .falling, .happy, .greet: return 2
         case .landing: return 1
         }
     }
@@ -99,6 +100,8 @@ public struct Sprite: Equatable {
             tail = .flat
         case .happy:
             lift = frame * 2                                              // hop
+        case .greet:
+            lift = frame % 2                                              // little bounce
         }
 
         var s = Sprite()
@@ -188,7 +191,7 @@ public struct Sprite: Equatable {
         let blinking = state == .idle && frame % 10 == 9
         for ex in [10, 16] {
             switch state {
-            case .happy, .celebrate:                       // ^ ^
+            case .happy, .celebrate, .greet:               // ^ ^
                 s[ex - 1, eyeY + 1] = .eye
                 s[ex, eyeY] = .eye
                 s[ex + 1, eyeY + 1] = .eye
@@ -249,6 +252,11 @@ public struct Sprite: Equatable {
                 for x in xs { s[x, y] = .cloud }
             }
             for (i, x) in [8, 11, 14].enumerated() { s[x, 4 + (frame + i) % 2] = .water }
+        case .greet:                                       // a heart over the head
+            let y = frame / 2
+            for (dy, row) in [".#.#.", "#####", ".###.", "..#.."].enumerated() {
+                for (dx, mark) in row.enumerated() where mark == "#" { s[18 + dx, y + dy] = .heart }
+            }
         default:
             return s
         }

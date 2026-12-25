@@ -1,6 +1,6 @@
 /// What the pet is doing. Positions are in screen points, y pointing up (AppKit).
 public enum PetState: Equatable, CaseIterable {
-    case idle, walk, sleep, happy, worried, dragged, falling, landing, celebrate, sulk
+    case idle, walk, sleep, happy, worried, dragged, falling, landing, celebrate, sulk, greet
 }
 
 /// The walkable area: `floor` is the y the pet's feet rest on.
@@ -54,6 +54,19 @@ public struct PetModel {
     public var width: Double
     /// Text for the speech bubble, or nil.
     public private(set) var message: String?
+    /// Doing something with another pet.
+    public private(set) var isInteracting = false
+    private var pace = 1.0
+    /// A visual effect in progress, and how long it has been running.
+    public private(set) var effect: Effect?
+    public private(set) var effectTime = 0.0
+    public private(set) var isLeaving = false
+    /// Heading for a snack.
+    public private(set) var isSeeking = false
+    private var mournWhenThere = false
+    private var velocityX = 0.0
+    private var isThrown = false
+    private var hitHard = false
 
     private var velocityY = 0.0
     private var messageLeft = 0.0
@@ -81,6 +94,14 @@ public struct PetModel {
             if messageLeft <= 0 { message = nil }
         }
         let rightLimit = max(bounds.minX, bounds.maxX - width)
+        if let current = effect {
+            effectTime += dt
+            if effectTime >= current.duration && current != .farewell { effect = nil }
+        }
+        if isLeaving {
+            y += 45 * dt            // the ghost drifts upward
+            return
+        }
 
         if state == .dragged { return }
 
@@ -89,10 +110,23 @@ public struct PetModel {
         if state == .falling {
             velocityY -= Self.gravity * dt
             y += velocityY * dt
+            x += velocityX * dt
+            if x < bounds.minX || x > rightLimit {             // bounce off the screen edge
+                x = min(max(x, bounds.minX), rightLimit)
+                velocityX = -velocityX * 0.6
+                facingRight = velocityX >= 0
+            }
             if y <= bounds.floor {
                 y = bounds.floor
-                velocityY = 0
-                enter(.landing, for: Self.landingTime)
+                let impact = -velocityY
+                if isThrown && impact > 350 {
+                    hitHard = hitHard || impact > 700
+                    velocityY = impact * 0.45
+                    velocityX *= 0.7
+                } else {
+                    (velocityX, velocityY, isThrown) = (0, 0, false)
+                    enter(.landing, for: Self.landingTime)
+                }
             }
             return
         }
@@ -106,7 +140,7 @@ public struct PetModel {
         y = bounds.floor
 
         if state == .walk {
-            x += (facingRight ? 1 : -1) * Self.walkSpeed * dt
+            x += (facingRight ? 1 : -1) * Self.walkSpeed * pace * dt
             if x >= rightLimit {
                 x = rightLimit
                 facingRight = false
@@ -164,7 +198,7 @@ public struct PetModel {
         switch state {
         case .idle, .walk, .worried: return true
         case .happy: return activePriority < 0
-        case .sleep, .dragged, .falling, .landing, .celebrate, .sulk: return false
+        case .sleep, .dragged, .falling, .landing, .celebrate, .sulk, .greet: return false
         }
     }
 
@@ -199,6 +233,22 @@ public struct PetModel {
 
     /// Picks what to do once the current state is over.
     private mutating func settle() {
+        if hitHard {
+            let wasBumped = isInteracting
+            hitHard = false
+            enter(.worried, for: Effect.dizzy.duration)
+            start(.dizzy)
+            isInteracting = wasBumped
+            return
+        }
+        if mournWhenThere {
+            mournWhenThere = false
+            enter(.sulk, for: Effect.lonely.duration)
+            start(.lonely)
+            isInteracting = true
+            say("I miss my friend…", for: Self.messageTime)
+            return
+        }
         if let next = pending {
             pending = nil
             if next.priority == 2 || !isAway {
@@ -228,7 +278,28 @@ public struct PetModel {
         enter(animation, for: Self.previewTime)
     }
 
+    /// Free to meet another pet.
+    public var isSociable: Bool { (state == .idle || state == .walk) && effect == nil && !isSeeking && !mournWhenThere }
+
+    public mutating func walk(toward target: Double) {
+        guard isSociable else { return }
+        facingRight = target > x
+        enter(.walk, for: abs(target - x) / Self.walkSpeed)
+    }
+
+    public mutating func join(_ part: Meeting.Part, at newX: Double) {
+        guard isSociable else { return }
+        x = newX
+        enter(part.state, for: part.duration)
+        facingRight = part.facingRight
+        pace = part.pace
+        isInteracting = true
+        say(part.text, for: min(part.duration, 3))
+    }
+
     public mutating func grab() {
+        guard !isLeaving else { return }
+        (velocityX, isThrown, hitHard, mournWhenThere) = (0, false, false, false)
         velocityY = 0
         isAway = false
         enter(.dragged, for: .infinity)
@@ -240,14 +311,76 @@ public struct PetModel {
         y = newY
     }
 
-    public mutating func release() {
+    /// A fast release throws the pet; a gentle one just drops it.
+    public mutating func release(velocityX vx: Double = 0, velocityY vy: Double = 0) {
         guard state == .dragged else { return }
-        velocityY = 0
+        isThrown = (vx * vx + vy * vy).squareRoot() > 300
+        velocityX = isThrown ? min(max(vx, -1500), 1500) : 0
+        velocityY = isThrown ? min(max(vy, -1500), 1500) : 0
         enter(.falling, for: .infinity)
     }
 
+    private mutating func start(_ newEffect: Effect) {
+        effect = newEffect
+        effectTime = 0
+    }
+
+    public mutating func appear() { start(.spawn) }
+
+    /// Says goodbye; nothing else affects the pet afterwards.
+    public mutating func leave() {
+        start(.farewell)
+        isLeaving = true
+        isInteracting = true
+        say("Bye…", for: 2)
+    }
+
+    public var hasLeft: Bool { isLeaving && effectTime >= Effect.farewell.duration }
+
+    /// A friend was taken away: go to where they were, then be sad.
+    public mutating func mourn(at spot: Double) {
+        guard !isLeaving, !isAirborne else { return }
+        isAway = false
+        enter(.walk, for: min(abs(spot - x) / Self.walkSpeed, 5))
+        facingRight = spot > x
+        mournWhenThere = true
+        isInteracting = true
+        say("…?", for: 2)
+    }
+
+    public mutating func seek(snackAt target: Double) {
+        guard isSociable else { return }
+        enter(.walk, for: min(abs(target - x) / (Self.walkSpeed * 3), 12) + 0.5)
+        facingRight = target > x
+        pace = 3
+        isSeeking = true
+    }
+
+    public mutating func eat() {
+        enter(.happy, for: 2.5)
+        isInteracting = true
+        say("Yum!", for: 2.5)
+    }
+
+    /// Knocked backwards by a collision, then dizzy. `direction` is -1 or 1.
+    public mutating func bump(direction: Double) {
+        guard isSociable else { return }
+        enter(.falling, for: .infinity)
+        facingRight = direction < 0            // still looking at what it hit
+        (velocityX, velocityY) = (260 * direction, 420)
+        (isThrown, hitHard, isInteracting) = (true, true, true)
+        if direction < 0 { start(.bump) }      // one burst, where they touched
+        say(direction < 0 ? "Oof!" : "Ouch!", for: 2)
+    }
+
+    public mutating func exclaim(_ text: String) {
+        guard !isLeaving else { return }
+        isInteracting = true
+        say(text, for: 3)
+    }
+
     public mutating func pet() {
-        guard !isAirborne else { return }
+        guard !isAirborne, !isLeaving else { return }
         isAway = false          // a click also wakes a sleeping pet
         enter(.happy, for: Self.happyTime)
     }
@@ -257,6 +390,10 @@ public struct PetModel {
         stateTime = 0
         stateDuration = duration
         activePriority = -1
+        pace = 1
+        if newState != .landing { isInteracting = false }     // keep talking through a bounce
+        isSeeking = false
+        if effect != .spawn && effect != .farewell { effect = nil }
         // These have z's and other details that should not be drawn mirrored.
         if newState == .sleep || newState == .worried || newState == .celebrate || newState == .sulk {
             facingRight = true
