@@ -3,13 +3,20 @@ public enum PetState: Equatable, CaseIterable {
     case idle, walk, sleep, happy, worried, dragged, falling, landing, celebrate, sulk, greet
 }
 
+/// A screen edge a pet can hold on to.
+public enum Cling: String, CaseIterable {
+    case left, right
+}
+
 /// The walkable area: `floor` is the y the pet's feet rest on.
 public struct PetBounds: Equatable {
     public var minX: Double
     public var maxX: Double
     public var floor: Double
+    public var ceiling: Double
 
-    public init(minX: Double, maxX: Double, floor: Double) {
+    public init(minX: Double, maxX: Double, floor: Double, ceiling: Double = 100_000) {
+        self.ceiling = ceiling
         self.minX = minX
         self.maxX = maxX
         self.floor = floor
@@ -64,6 +71,12 @@ public struct PetModel {
     /// Heading for a snack.
     public private(set) var isSeeking = false
     private var mournWhenThere = false
+    /// The edge being held, and the one being headed for.
+    public private(set) var cling: Cling?
+    private var goal: Cling?
+    private var clingLeft = 0.0
+    private var climbingUp = true
+    public var height: Double { width * Double(Sprite.height) / Double(Sprite.width) }
     private var velocityX = 0.0
     private var isThrown = false
     private var hitHard = false
@@ -106,6 +119,10 @@ public struct PetModel {
         if state == .dragged { return }
 
         x = min(max(x, bounds.minX), rightLimit)
+        if cling != nil {
+            hold(dt: dt, bounds: bounds)
+            return
+        }
 
         if state == .falling {
             velocityY -= Self.gravity * dt
@@ -125,6 +142,7 @@ public struct PetModel {
                     velocityX *= 0.7
                 } else {
                     (velocityX, velocityY, isThrown) = (0, 0, false)
+                    goal = nil
                     enter(.landing, for: Self.landingTime)
                 }
             }
@@ -141,6 +159,10 @@ public struct PetModel {
 
         if state == .walk {
             x += (facingRight ? 1 : -1) * Self.walkSpeed * pace * dt
+            if let side = goal, side == .left ? x <= bounds.minX : x >= rightLimit {
+                attach(side)
+                return
+            }
             if x >= rightLimit {
                 x = rightLimit
                 facingRight = false
@@ -187,6 +209,11 @@ public struct PetModel {
         case .buildSucceeded:
             react(Reaction(state: .celebrate, text: Self.successText, duration: Self.celebrateTime,
                            textDuration: Self.messageTime, priority: 2))
+        case .gitCommit, .gitMerge:
+            react(Reaction(state: .celebrate, text: event == .gitCommit ? "Committed!" : "Merged!",
+                           duration: 2.5, textDuration: 3, priority: 2))
+        case .gitPush:
+            react(Reaction(state: .happy, text: "Pushing!", duration: 2.5, textDuration: 3, priority: 2))
         case .buildFailed:
             react(Reaction(state: .sulk, text: Self.failureText, duration: Self.sulkTime,
                            textDuration: Self.messageTime, priority: 2))
@@ -279,7 +306,10 @@ public struct PetModel {
     }
 
     /// Free to meet another pet.
-    public var isSociable: Bool { (state == .idle || state == .walk) && effect == nil && !isSeeking && !mournWhenThere }
+    public var isSociable: Bool {
+        (state == .idle || state == .walk) && effect == nil && cling == nil && goal == nil
+            && !isSeeking && !mournWhenThere
+    }
 
     public mutating func walk(toward target: Double) {
         guard isSociable else { return }
@@ -300,6 +330,7 @@ public struct PetModel {
     public mutating func grab() {
         guard !isLeaving else { return }
         (velocityX, isThrown, hitHard, mournWhenThere) = (0, false, false, false)
+        (cling, goal) = (nil, nil)
         velocityY = 0
         isAway = false
         enter(.dragged, for: .infinity)
@@ -339,7 +370,7 @@ public struct PetModel {
 
     /// A friend was taken away: go to where they were, then be sad.
     public mutating func mourn(at spot: Double) {
-        guard !isLeaving, !isAirborne else { return }
+        guard !isLeaving, !isAirborne, cling == nil else { return }
         isAway = false
         enter(.walk, for: min(abs(spot - x) / Self.walkSpeed, 5))
         facingRight = spot > x
@@ -373,6 +404,64 @@ public struct PetModel {
         say(direction < 0 ? "Oof!" : "Ouch!", for: 2)
     }
 
+    /// Walks to a side of the screen, to climb it.
+    public mutating func go(to side: Cling, bounds: PetBounds) {
+        guard isSociable else { return }
+        let target = side == .left ? bounds.minX : bounds.maxX - width
+        enter(.walk, for: abs(target - x) / (Self.walkSpeed * 3) + 1)
+        facingRight = side == .right
+        pace = 3
+        goal = side
+    }
+
+    private mutating func attach(_ side: Cling) {
+        (velocityX, velocityY, isThrown, goal) = (0, 0, false, nil)
+        enter(.walk, for: 3 + random() * 3)
+        cling = side
+        clingLeft = 8 + random() * 12
+        climbingUp = true
+    }
+
+    /// No gravity while holding on: climb up and down the side.
+    private mutating func hold(dt: Double, bounds: PetBounds) {
+        clingLeft -= dt
+        if clingLeft <= 0 {
+            velocityY = 0
+            enter(.falling, for: .infinity)
+            return
+        }
+        let step = state == .walk ? Self.walkSpeed * dt : 0
+        // Turned a quarter, the pet is `height` across and `width` tall.
+        x = cling == .left ? bounds.minX : bounds.maxX - height
+        let highest = bounds.ceiling - width
+        y += climbingUp ? step : -step
+        if y >= highest { climbingUp = false }
+        if y <= bounds.floor { climbingUp = true }
+        y = min(max(y, bounds.floor), highest)
+        facingRight = (cling == .right) == climbingUp
+        guard stateTime >= stateDuration else { return }
+        if state == .idle {
+            enter(.walk, for: 3 + random() * 4)
+        } else {
+            settle()
+        }
+    }
+
+    /// Carried along by the window underneath.
+    public mutating func ride(dx: Double, dy: Double) {
+        guard !isAirborne else { return }
+        x += dx
+        y += dy
+    }
+
+    /// Curls up for a while, in the pet bed.
+    public mutating func nap(for seconds: Double) {
+        guard isSociable else { return }
+        enter(.sleep, for: seconds)
+        isInteracting = true
+        say("zzz", for: 2)
+    }
+
     public mutating func exclaim(_ text: String) {
         guard !isLeaving else { return }
         isInteracting = true
@@ -387,6 +476,7 @@ public struct PetModel {
 
     private mutating func enter(_ newState: PetState, for duration: Double) {
         state = newState
+        if newState == .falling || newState == .dragged { cling = nil }
         stateTime = 0
         stateDuration = duration
         activePriority = -1

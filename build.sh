@@ -20,8 +20,15 @@ cat > BlobCat.app/Contents/Info.plist <<'PLIST'
   <key>CFBundleShortVersionString</key><string>0.1</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
+  <key>CFBundleIconFile</key><string>BlobCat</string>
 </dict></plist>
 PLIST
+# The icon is drawn by the app itself, from the pet's own art.
+ICONS="$(mktemp -d)"
+mkdir -p BlobCat.app/Contents/Resources
+BlobCat.app/Contents/MacOS/BlobCat --render-icon "$ICONS/BlobCat.iconset"
+iconutil -c icns -o BlobCat.app/Contents/Resources/BlobCat.icns "$ICONS/BlobCat.iconset"
+rm -rf "$ICONS"
 # The `pet` command is the app binary under another name.
 mkdir -p BlobCat.app/Contents/Resources/bin
 ln -s ../../MacOS/BlobCat BlobCat.app/Contents/Resources/bin/pet

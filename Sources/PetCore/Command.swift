@@ -3,12 +3,16 @@ public enum Command: Equatable {
     /// Start the desktop pet.
     case launch
     case notify(exitCode: Int)
+    case git(PetEvent)
+    case installHooks
     case help
     /// Bad usage, with a sentence saying what was wrong.
     case invalid(String)
 
     public static let usage = """
         usage: pet notify <exit code>
+               pet git install            (in a repository: react to commits and pushes)
+               pet git commit|merge|push
                pet help
 
         Tell the running BlobCat how a command went, for example:
@@ -35,6 +39,14 @@ public enum Command: Equatable {
                 return .invalid("'\(arguments[1])' is not an exit code (0 to 255)")
             }
             return .notify(exitCode: code)
+        case "git":
+            switch arguments.count == 2 ? arguments[1] : "" {
+            case "install": return .installHooks
+            case "commit": return .git(.gitCommit)
+            case "merge": return .git(.gitMerge)
+            case "push": return .git(.gitPush)
+            default: return .invalid("git takes install, commit, merge or push")
+            }
         default:
             return .invalid("unknown command '\(first)'")
         }

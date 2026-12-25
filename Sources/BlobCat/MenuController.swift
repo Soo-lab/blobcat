@@ -33,6 +33,25 @@ final class MenuController: NSObject, NSMenuDelegate {
         let mute = item("Mute Messages", #selector(toggleMuted))
         mute.state = pet.isMuted ? .on : .off
         menu.addItem(mute)
+        let sounds = item("Sounds", #selector(toggleSounds))
+        sounds.state = SoundPlayer.isOn ? .on : .off
+        menu.addItem(sounds)
+        let sit = item("Sit on Windows", #selector(toggleSitting))
+        sit.state = pet.sitsOnWindows ? .on : .off
+        menu.addItem(sit)
+        for (title, key) in [("Sit Under Tabs", "underTabs"), ("Climb Screen Edges", "climbEdges")] {
+            let habit = item(title, #selector(toggleHabit(_:)))
+            habit.representedObject = key
+            habit.state = PetController.habit(key) ? .on : .off
+            menu.addItem(habit)
+        }
+        let places: [(String, Cling)] = [("Left Edge", .left), ("Right Edge", .right)]
+        menu.addItem(submenu("Climb", places.map { title, side in
+            let entry = item(title, #selector(goTo(_:)))
+            entry.representedObject = side
+            entry.isEnabled = !pet.isHidden
+            return entry
+        }))
         menu.addItem(submenu("Size", Self.sizes.map { size in
             let entry = item(size.title, #selector(chooseSize(_:)))
             entry.representedObject = size.scale
@@ -43,6 +62,15 @@ final class MenuController: NSObject, NSMenuDelegate {
         let snack = item("Give Snack", #selector(giveSnack))
         snack.isEnabled = !pet.isHidden
         menu.addItem(snack)
+        let toys = ToyKind.allCases.map { kind in
+            let entry = item(kind.title, #selector(toggleToy(_:)))
+            entry.representedObject = kind
+            entry.state = pet.hasToy(kind) ? .on : .off
+            return entry
+        }
+        let nap = item("Nap Time", #selector(napTime))
+        nap.isEnabled = pet.hasToy(.bed) && !pet.isHidden
+        menu.addItem(submenu("Toys", toys + [.separator(), nap]))
         menu.addItem(submenu("Play Animation", Self.playable.map { state in
             let entry = item("\(state)".capitalized, #selector(playAnimation(_:)))
             entry.representedObject = state
@@ -94,6 +122,12 @@ final class MenuController: NSObject, NSMenuDelegate {
         return [add, remove, .separator(), call, kinds]
     }
 
+    @objc private func toggleToy(_ sender: NSMenuItem) {
+        if let kind = sender.representedObject as? ToyKind { pet.toggle(kind) }
+    }
+
+    @objc private func napTime() { pet.napTime() }
+
     @objc private func giveSnack() { pet.giveSnack() }
 
     @objc private func addPet() { pet.add() }
@@ -109,6 +143,22 @@ final class MenuController: NSObject, NSMenuDelegate {
     }
 
     @objc private func toggleHidden() { pet.setHidden(!pet.isHidden) }
+
+    @objc private func toggleSounds() {
+        SoundPlayer.isOn.toggle()
+        SoundPlayer.play(.squeak)
+    }
+
+    @objc private func toggleHabit(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String else { return }
+        UserDefaults.standard.set(!PetController.habit(key), forKey: key)
+    }
+
+    @objc private func goTo(_ sender: NSMenuItem) {
+        if let side = sender.representedObject as? Cling { pet.go(to: side) }
+    }
+
+    @objc private func toggleSitting() { pet.sitsOnWindows.toggle() }
 
     @objc private func toggleMuted() { pet.isMuted.toggle() }
 

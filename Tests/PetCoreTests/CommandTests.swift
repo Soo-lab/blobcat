@@ -21,6 +21,10 @@ func commandTests() {
     check(isInvalid(parse(["dance"])), "unknown command")
     check(isInvalid(parse(["--dance"], as: app)), "unknown option to app")
 
+    check(parse(["git", "commit"]) == .git(.gitCommit), "git commit")
+    check(parse(["git", "push"], as: app) == .git(.gitPush), "hooks call the app binary")
+    check(parse(["git", "install"]) == .installHooks, "install hooks")
+    check(isInvalid(parse(["git"])) && isInvalid(parse(["git", "rebase"])), "bad git usage")
     check(parse([]) == .help, "bare pet shows help")
     check(parse([], as: "pet") == .help, "bare pet found on PATH")
     check(parse(["--help"], as: app) == .help, "help flag")

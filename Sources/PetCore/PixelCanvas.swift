@@ -64,6 +64,17 @@ public struct PixelCanvas: Equatable {
         return out
     }
 
+    /// A quarter turn; width and height swap.
+    public func rotated(clockwise: Bool) -> PixelCanvas {
+        var out = PixelCanvas(width: height, height: width)
+        for y in 0..<out.height {
+            for x in 0..<out.width {
+                out[x, y] = clockwise ? self[y, height - 1 - x] : self[width - 1 - y, x]
+            }
+        }
+        return out
+    }
+
     /// Lays equally sized frames side by side.
     public static func strip(_ frames: [PixelCanvas]) -> PixelCanvas {
         guard let first = frames.first else { return PixelCanvas() }

@@ -43,3 +43,33 @@ func writePreview(to path: String) throws {
     let png = NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!
     try png.write(to: URL(fileURLWithPath: path))
 }
+
+/// `--render-icon`: the app icon at every size macOS asks for, ready for `iconutil`.
+func writeIconSet(to folder: String) throws {
+    try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    let cat = Sprite.make(.idle, frame: 0).cgImage()
+    for points in [16, 32, 128, 256, 512] {
+        for scale in [1, 2] {
+            let size = points * scale
+            let context = CGContext(
+                data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let side = CGFloat(size)
+            // A rounded Mocha tile with the margin other macOS icons have.
+            let tile = CGRect(x: 0, y: 0, width: side, height: side).insetBy(dx: side * 0.09, dy: side * 0.09)
+            context.addPath(CGPath(roundedRect: tile, cornerWidth: side * 0.19, cornerHeight: side * 0.19,
+                                   transform: nil))
+            context.setFillColor(CGColor(srgbRed: 0.19, green: 0.2, blue: 0.27, alpha: 1))
+            context.fillPath()
+            context.interpolationQuality = .none
+            let width = side * 0.7, height = width * CGFloat(Sprite.height) / CGFloat(Sprite.width)
+            context.draw(cat, in: CGRect(x: (side - width) / 2, y: (side - height) / 2,
+                                         width: width, height: height))
+            let png = NSBitmapImageRep(cgImage: context.makeImage()!)
+                .representation(using: .png, properties: [:])!
+            let suffix = scale == 2 ? "@2x" : ""
+            try png.write(to: URL(fileURLWithPath: "\(folder)/icon_\(points)x\(points)\(suffix).png"))
+        }
+    }
+}

@@ -8,8 +8,8 @@ enum CommandLineTool {
     private static let request = Notification.Name("local.blobcat.notify")
     private static let reply = Notification.Name("local.blobcat.notify.reply")
     private static let replyTimeout: TimeInterval = 2
-    /// Only build results are accepted from other processes.
-    private static let accepted: [PetEvent] = [.buildSucceeded, .buildFailed]
+    /// Only build and git results are accepted from other processes.
+    private static let accepted: [PetEvent] = [.buildSucceeded, .buildFailed, .gitCommit, .gitPush, .gitMerge]
 
     /// Returns an exit status if `arguments` was a command, nil to launch the app.
     static func run(_ arguments: [String]) -> Int32? {
@@ -23,10 +23,18 @@ enum CommandLineTool {
             complain("pet: \(reason)\n\(Command.usage)")
             return 64    // EX_USAGE
         case .notify(let code):
-            if send(Command.event(forExitCode: code)) { return 0 }
-            complain("pet: BlobCat did not answer. Is it running?")
-            return 69    // EX_UNAVAILABLE
+            return deliver(Command.event(forExitCode: code))
+        case .git(let event):
+            return deliver(event)
+        case .installHooks:
+            return GitHooks.install()
         }
+    }
+
+    private static func deliver(_ event: PetEvent) -> Int32 {
+        if send(event) { return 0 }
+        complain("pet: BlobCat did not answer. Is it running?")
+        return 69    // EX_UNAVAILABLE
     }
 
     /// In the running app: receive events sent by the command.

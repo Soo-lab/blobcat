@@ -6,6 +6,10 @@ if arguments.count == 3 && arguments[1] == "--render-preview" {
     try writePreview(to: arguments[2])
     exit(0)
 }
+if arguments.count == 3 && arguments[1] == "--render-icon" {
+    try writeIconSet(to: arguments[2])
+    exit(0)
+}
 if arguments.count == 3 && arguments[1] == "--render-editor" {
     try renderEditor(to: arguments[2])
     exit(0)

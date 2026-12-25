@@ -78,6 +78,30 @@ bounces and gets dizzy. **Give Snack** drops a cookie the pets race for.
 Pets walking into each other sometimes collide, bounce apart and see stars. These
 effects also apply to custom art.
 
+**Sit on Windows** (on by default): drag a pet above a window and let go. It rides
+along when the window moves and falls when it closes. When a window fills the screen
+height, the pet stands inside it just under its tabs (**Sit Under Tabs**). It reads
+window positions only, never titles or contents, and needs no permission.
+
+Pets also climb the sides of the screen (**Climb Screen Edges**); the **Climb** menu
+sends them at once.
+
+**Toys** adds a ball and a pet bed. Drag or throw them, or rest them on window tops.
+Pets on the same level chase and kick the ball, and now and then nap in the bed
+(**Nap Time**, or click the bed, sends one at once).
+
+**Sounds** (off by default) adds small synthesised squeaks and thuds.
+
+**Git reactions:** run `pet git install` inside a repository. Pets then react to
+commits, merges and pushes. Existing hooks are left alone. The push reaction comes
+as the push starts, because git has no hook for when it finishes.
+
+To launch from the desktop, add a shortcut once:
+
+```sh
+ln -s "$PWD/BlobCat.app" ~/Desktop/BlobCat.app
+```
+
 ## Your own pixel art
 
 Choose **Custom Art > Draw Art…** for the built-in editor: pick an animation,

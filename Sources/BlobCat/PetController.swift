@@ -11,7 +11,7 @@ final class PetController {
     private(set) var isHidden = false
     /// True while the pet's display is showing something full screen.
     private var inFullScreen = false
-    private var isVisible: Bool { !isHidden && !inFullScreen }
+    var isVisible: Bool { !isHidden && !inFullScreen }
     var isMuted = UserDefaults.standard.bool(forKey: "muted") {
         didSet { UserDefaults.standard.set(isMuted, forKey: "muted") }
     }
@@ -21,6 +21,34 @@ final class PetController {
     let id = UUID()
     var onLeft: () -> Void = {}
     /// Recent drag positions, for working out how hard the pet was thrown.
+    /// The window the pet is sitting on.
+    private var perch: (platform: Platforms.Platform, frame: CGRect)?
+    private var ledges: [Platforms.Window] = []
+    private var platforms: [Platforms.Platform] = []
+    /// Set while getting down, so the pet does not land straight back.
+    private var leftWindow: UInt32?
+    /// Where to go once down from a ledge. Ledges are ignored until then.
+    private var afterClimbDown: Cling?
+    private var nextMove = ProcessInfo.processInfo.systemUptime + Double.random(in: 15...40)
+    private var heard: (effect: Effect?, state: PetState, message: String?) = (nil, .idle, nil)
+    var isPerched: Bool { perch != nil }
+    private var drawnCling: Cling?
+    private var ground = PetBounds(minX: 0, maxX: 0, floor: 0)
+    var sitsOnWindows = UserDefaults.standard.object(forKey: "sitOnWindows") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(sitsOnWindows, forKey: "sitOnWindows")
+            fullScreenCheckedAt = -.infinity
+            if !sitsOnWindows { perch = nil }
+        }
+    }
+
+    /// On unless switched off in the menu.
+    static func habit(_ key: String) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+
+    /// The panel is turned on its side while the pet climbs.
+    private var panelSize: NSSize {
+        model.cling == .left || model.cling == .right ? NSSize(width: size.height, height: size.width) : size
+    }
     private var trail: [(time: Double, origin: NSPoint)] = []
     private var spaceObserver: NSObjectProtocol?
     private let bubble = Bubble()
@@ -70,6 +98,7 @@ final class PetController {
             let now = ProcessInfo.processInfo.systemUptime
             let recent = trail.filter { now - $0.time < 0.12 }
             trail = []
+            fullScreenCheckedAt = -.infinity      // see where the windows are now
             if let first = recent.first, let last = recent.last, last.time - first.time > 0.01 {
                 let dt = last.time - first.time
                 model.release(velocityX: (last.origin.x - first.origin.x) / dt,
@@ -79,7 +108,7 @@ final class PetController {
             }
             tick()
         }
-        view.onClick = { [unowned self] in model.pet(); tick() }
+        view.onClick = { [unowned self] in model.pet(); SoundPlayer.play(.squeak); tick() }
     }
 
     func start() {
@@ -120,6 +149,14 @@ final class PetController {
     }
 
     var isSeeking: Bool { model.isSeeking }
+    var width: Double { size.width }
+    var isFree: Bool { isVisible && model.isSociable }
+    var isAsleep: Bool { model.state == .sleep }
+
+    func nap() {
+        model.nap(for: Double.random(in: 12...25))
+        tick()
+    }
     var centerX: Double { model.x + size.width / 2 }
     var floorY: Double { model.y }
 
@@ -207,6 +244,7 @@ final class PetController {
                 owner: owner, layer: layer,
                 x: bounds.minX, y: bounds.minY, width: bounds.width, height: bounds.height)
         }
+        ledges = Self.ledges(in: list, primaryTop: primary.frame.maxY)
         let active = FullScreen.isActive(
             screenX: frame.minX, screenY: primary.frame.maxY - frame.maxY,
             width: frame.width, height: frame.height, windows: windows)
@@ -235,7 +273,135 @@ final class PetController {
         }
         let center = NSPoint(x: model.x + size.width / 2, y: model.y + size.height / 2)
         let area = (screens.first { $0.frame.contains(center) } ?? screens.first)?.visible ?? .zero
-        return PetBounds(minX: area.minX, maxX: area.maxX, floor: area.minY)
+        ground = PetBounds(minX: area.minX, maxX: area.maxX, floor: area.minY, ceiling: area.maxY)
+        platforms = Platforms.visible(ledges, floor: area.minY, ceiling: area.maxY,
+                                      petWidth: size.width, petHeight: size.height,
+                                      underTabs: Self.habit("underTabs"), onTop: sitsOnWindows)
+        if model.state == .dragged || model.state == .falling { perch = nil }
+        followPerch()
+        if let perch {
+            return PetBounds(minX: perch.platform.minX, maxX: perch.platform.maxX,
+                             floor: perch.platform.top, ceiling: area.maxY)
+        }
+        guard model.state == .falling, afterClimbDown == nil,
+              let target = Platforms.below(platforms.filter { $0.id != leftWindow },
+                                           // A pet let go a little below a ledge still catches it.
+                                           centerX: centerX, feet: model.y + 40)
+        else { return ground }
+        return PetBounds(minX: area.minX, maxX: area.maxX, floor: target.top, ceiling: area.maxY)
+    }
+
+    /// Moves with the window underneath, and lets go if it closes or gets covered.
+    private func followPerch() {
+        guard var current = perch else { return }
+        guard let frame = Self.frame(of: current.platform.id) else {
+            perch = nil
+            fullScreenCheckedAt = -.infinity
+            return
+        }
+        // Window coordinates point down, the pet's point up.
+        let dx = frame.minX - current.frame.minX, dy = current.frame.minY - frame.minY
+        if dx != 0 || dy != 0 {
+            model.ride(dx: dx, dy: dy)
+            current.platform.minX += dx
+            current.platform.maxX += dx
+            current.platform.top += dy
+            current.frame = frame
+            perch = current
+            fullScreenCheckedAt = -.infinity
+        } else if !platforms.contains(where: {
+            $0.id == current.platform.id && $0.minX <= centerX && centerX <= $0.maxX }) {
+            perch = nil
+        }
+    }
+
+    /// Other apps' ordinary windows, front to back, with y pointing up.
+    private static func ledges(in list: [NSDictionary], primaryTop: Double) -> [Platforms.Window] {
+        let own = ProcessInfo.processInfo.processIdentifier
+        return list.compactMap { info in
+            guard info[kCGWindowLayer] as? Int == 0, info[kCGWindowOwnerPID] as? Int32 != own,
+                  info[kCGWindowAlpha] as? Double ?? 1 > 0.1,
+                  let id = info[kCGWindowNumber] as? UInt32,
+                  let dictionary = info[kCGWindowBounds] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: dictionary)
+            else { return nil }
+            return Platforms.Window(id: id, x: bounds.minX, y: primaryTop - bounds.maxY,
+                                    width: bounds.width, height: bounds.height)
+        }
+    }
+
+    static func windows() -> [Platforms.Window] {
+        guard let primary = NSScreen.screens.first,
+              let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as NSArray?
+                  as? [NSDictionary]
+        else { return [] }
+        return ledges(in: list, primaryTop: primary.frame.maxY)
+    }
+
+    static func frame(of id: UInt32) -> CGRect? {
+        guard let info = (CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as NSArray?
+                as? [NSDictionary])?.first,
+              info[kCGWindowIsOnscreen] as? Bool == true,
+              let dictionary = info[kCGWindowBounds] as? NSDictionary
+        else { return nil }
+        return CGRect(dictionaryRepresentation: dictionary)
+    }
+
+    /// After a tick: take a seat on landing, and now and then get down or go climbing.
+    private func updatePerch(now: Double) {
+        if model.state == .dragged { afterClimbDown = nil }
+        if model.state == .landing && afterClimbDown == nil {
+            leftWindow = nil
+            if perch == nil,
+               let under = Platforms.below(platforms, centerX: centerX, feet: model.y),
+               abs(under.top - model.y) < 1, let frame = Self.frame(of: under.id) {
+                perch = (under, frame)
+            }
+        }
+        if let side = afterClimbDown, model.y <= ground.floor + 0.5, model.isSociable {
+            afterClimbDown = nil
+            model.go(to: side, bounds: ground)
+        }
+        guard isVisible, now >= nextMove, model.isSociable, afterClimbDown == nil else { return }
+        nextMove = now + Double.random(in: 20...60)
+        if let current = perch {
+            leftWindow = current.platform.id          // just lets itself drop
+            perch = nil
+        } else if Self.habit("climbEdges") {
+            model.go(to: Bool.random() ? .left : .right, bounds: ground)
+        }
+    }
+
+    /// From the menu: go and climb now.
+    func go(to side: Cling) {
+        guard model.isSociable else { return }
+        if let current = perch {
+            leftWindow = current.platform.id
+            afterClimbDown = side
+            perch = nil
+        } else {
+            model.go(to: side, bounds: ground)
+        }
+        tick()
+    }
+
+    private func makeSounds() {
+        let now = (effect: model.effect, state: model.state, message: model.message)
+        defer { heard = now }
+        guard isVisible else { return }
+        if now.effect != heard.effect {
+            switch now.effect {
+            case .spawn: SoundPlayer.play(.pop)
+            case .farewell: SoundPlayer.play(.bye)
+            case .bump: SoundPlayer.play(.thud)
+            default: break
+            }
+        }
+        if now.state != heard.state && !model.isLeaving {
+            if now.state == .celebrate { SoundPlayer.play(.cheer) }
+            if now.state == .sulk { SoundPlayer.play(.sad) }
+        }
+        if now.message == "Yum!" && heard.message != "Yum!" { SoundPlayer.play(.nom) }
     }
 
     private func tick() {
@@ -245,7 +411,9 @@ final class PetController {
 
         let before = model.state
         model.tick(dt: dt, bounds: currentBounds(now: now))
+        updatePerch(now: now)
         animationTime = model.state == before ? animationTime + dt : 0
+        makeSounds()
 
         let frame = Int(animationTime * Sprite.framesPerSecond(model.state))
         let next = (state: model.state, frame: frame, right: model.facingRight)
@@ -257,11 +425,16 @@ final class PetController {
             current = frame
             view.layer?.contents = frame.image
             drawn = nil
-        } else if drawn == nil || drawn! != next {
+        } else if drawn == nil || drawn! != next || drawnCling != model.cling {
             drawn = next
             let art = skin.frame(next.state, index: next.frame, facingRight: next.right)
-            current = art
-            view.layer?.contents = art.image
+            current = model.cling == nil ? art : turned(art)
+            view.layer?.contents = current?.image
+        }
+        drawnCling = model.cling
+        if panel.frame.size != panelSize {
+            panel.setContentSize(panelSize)
+            view.frame = NSRect(origin: .zero, size: panelSize)
         }
 
         let origin = NSPoint(x: model.x.rounded(), y: model.y.rounded())
@@ -272,6 +445,13 @@ final class PetController {
         updateClickThrough()
         schedule()
         if model.hasLeft { onLeft() }
+    }
+
+    /// Feet towards whichever edge is being held.
+    private func turned(_ frame: Frame) -> Frame {
+        let art = ArtFile.canvas(frame.image)
+        let out = art.rotated(clockwise: model.cling == .left)
+        return Frame(image: ArtFile.image(out), mirrored: false)
     }
 
     /// Only opaque sprite pixels accept the mouse; everything else passes through.
