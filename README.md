@@ -86,10 +86,6 @@ window positions only, never titles or contents, and needs no permission.
 Pets also climb the sides of the screen (**Climb Screen Edges**); the **Climb** menu
 sends them at once.
 
-**Toys** adds a ball and a pet bed. Drag or throw them, or rest them on window tops.
-Pets on the same level chase and kick the ball, and now and then nap in the bed
-(**Nap Time**, or click the bed, sends one at once).
-
 **Sounds** (off by default) adds small synthesised squeaks and thuds.
 
 **Git reactions:** run `pet git install` inside a repository. Pets then react to

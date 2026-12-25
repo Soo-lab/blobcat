@@ -454,14 +454,6 @@ public struct PetModel {
         y += dy
     }
 
-    /// Curls up for a while, in the pet bed.
-    public mutating func nap(for seconds: Double) {
-        guard isSociable else { return }
-        enter(.sleep, for: seconds)
-        isInteracting = true
-        say("zzz", for: 2)
-    }
-
     public mutating func exclaim(_ text: String) {
         guard !isLeaving else { return }
         isInteracting = true

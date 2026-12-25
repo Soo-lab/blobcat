@@ -151,12 +151,7 @@ final class PetController {
     var isSeeking: Bool { model.isSeeking }
     var width: Double { size.width }
     var isFree: Bool { isVisible && model.isSociable }
-    var isAsleep: Bool { model.state == .sleep }
 
-    func nap() {
-        model.nap(for: Double.random(in: 12...25))
-        tick()
-    }
     var centerX: Double { model.x + size.width / 2 }
     var floorY: Double { model.y }
 
@@ -221,14 +216,26 @@ final class PetController {
         }
     }
 
+    private static var listed: (at: Double, windows: [NSDictionary])?
+
+    /// One window list serves every pet.
+    private static func windowList(fresh: Bool) -> [NSDictionary]? {
+        let now = ProcessInfo.processInfo.systemUptime
+        if !fresh, let listed, now - listed.at < 2 { return listed.windows }
+        // NSArray avoids converting every entry of every window into Swift values.
+        guard let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as NSArray?
+                as? [NSDictionary]
+        else { return nil }
+        listed = (now, windows)
+        return windows
+    }
+
     /// Needs no permission: owner, layer and bounds are public, window titles are not read.
-    private func detectFullScreen() {
+    private func detectFullScreen(fresh: Bool) {
         let center = NSPoint(x: model.x + size.width / 2, y: model.y + size.height / 2)
         guard let primary = NSScreen.screens.first,
               let frame = (screens.first { $0.frame.contains(center) } ?? screens.first)?.frame,
-              // NSArray avoids converting every entry of every window into Swift values.
-              let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as NSArray?
-                  as? [NSDictionary]
+              let list = Self.windowList(fresh: fresh)
         else { return }
         let own = ProcessInfo.processInfo.processIdentifier
         let windows: [FullScreen.Window] = list.compactMap { info in
@@ -266,17 +273,20 @@ final class PetController {
             screensReadAt = now
             screens = NSScreen.screens.map { ($0.frame, $0.visibleFrame) }
         }
-        // Listing windows is the costliest thing done while walking, so do it less often.
-        if now - fullScreenCheckedAt >= 2.5 {
-            fullScreenCheckedAt = now
-            detectFullScreen()
-        }
         let center = NSPoint(x: model.x + size.width / 2, y: model.y + size.height / 2)
         let area = (screens.first { $0.frame.contains(center) } ?? screens.first)?.visible ?? .zero
         ground = PetBounds(minX: area.minX, maxX: area.maxX, floor: area.minY, ceiling: area.maxY)
-        platforms = Platforms.visible(ledges, floor: area.minY, ceiling: area.maxY,
-                                      petWidth: size.width, petHeight: size.height,
-                                      underTabs: Self.habit("underTabs"), onTop: sitsOnWindows)
+        // Listing windows is the costliest thing done while walking, so do it less often.
+        // Ledges and the settings behind them only need working out as often.
+        if now - fullScreenCheckedAt >= 2.5 {
+            // Minus infinity means something just changed, so the shared list is too old.
+            let forced = fullScreenCheckedAt == -.infinity
+            fullScreenCheckedAt = now
+            detectFullScreen(fresh: forced)
+            platforms = Platforms.visible(ledges, floor: area.minY, ceiling: area.maxY,
+                                          petWidth: size.width, petHeight: size.height,
+                                          underTabs: Self.habit("underTabs"), onTop: sitsOnWindows)
+        }
         if model.state == .dragged || model.state == .falling { perch = nil }
         followPerch()
         if let perch {
@@ -330,14 +340,6 @@ final class PetController {
         }
     }
 
-    static func windows() -> [Platforms.Window] {
-        guard let primary = NSScreen.screens.first,
-              let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as NSArray?
-                  as? [NSDictionary]
-        else { return [] }
-        return ledges(in: list, primaryTop: primary.frame.maxY)
-    }
-
     static func frame(of id: UInt32) -> CGRect? {
         guard let info = (CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as NSArray?
                 as? [NSDictionary])?.first,
@@ -367,7 +369,7 @@ final class PetController {
         if let current = perch {
             leftWindow = current.platform.id          // just lets itself drop
             perch = nil
-        } else if Self.habit("climbEdges") {
+        } else if Self.habit("climbEdges"), Double.random(in: 0..<1) < 0.25 {
             model.go(to: Bool.random() ? .left : .right, bounds: ground)
         }
     }

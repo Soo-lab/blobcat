@@ -22,12 +22,12 @@ public struct Social {
     }
 
     /// Seconds between greetings.
-    public static let rest = 20.0
+    public static let rest = 60.0
     /// Seconds after the rest before one pet goes looking for another.
-    public static let patience = 10.0
+    public static let patience = 30.0
 
     /// How often pets walking into each other actually collide.
-    public static let bumpChance = 0.15
+    public static let bumpChance = 0.05
 
     /// Pairs already in contact, so each encounter gets only one roll.
     private var touching: Set<[Int]> = []

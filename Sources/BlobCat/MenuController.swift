@@ -62,15 +62,6 @@ final class MenuController: NSObject, NSMenuDelegate {
         let snack = item("Give Snack", #selector(giveSnack))
         snack.isEnabled = !pet.isHidden
         menu.addItem(snack)
-        let toys = ToyKind.allCases.map { kind in
-            let entry = item(kind.title, #selector(toggleToy(_:)))
-            entry.representedObject = kind
-            entry.state = pet.hasToy(kind) ? .on : .off
-            return entry
-        }
-        let nap = item("Nap Time", #selector(napTime))
-        nap.isEnabled = pet.hasToy(.bed) && !pet.isHidden
-        menu.addItem(submenu("Toys", toys + [.separator(), nap]))
         menu.addItem(submenu("Play Animation", Self.playable.map { state in
             let entry = item("\(state)".capitalized, #selector(playAnimation(_:)))
             entry.representedObject = state
@@ -122,11 +113,6 @@ final class MenuController: NSObject, NSMenuDelegate {
         return [add, remove, .separator(), call, kinds]
     }
 
-    @objc private func toggleToy(_ sender: NSMenuItem) {
-        if let kind = sender.representedObject as? ToyKind { pet.toggle(kind) }
-    }
-
-    @objc private func napTime() { pet.napTime() }
 
     @objc private func giveSnack() { pet.giveSnack() }
 

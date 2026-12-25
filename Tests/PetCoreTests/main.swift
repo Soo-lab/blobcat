@@ -104,7 +104,6 @@ effectTests()
 pixelTextTests()
 platformTests()
 clingTests()
-propTests()
 
 print(failures == 0 ? "All tests passed" : "\(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)
