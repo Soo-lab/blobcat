@@ -34,6 +34,9 @@ final class PetController {
     var isPerched: Bool { perch != nil }
     private var drawnCling: Cling?
     private var drawnOutfit: Outfit?
+    private let badge = WeatherBadge()
+    static var tryWeather: Weather?
+    private var shownWeather: Weather? { Self.tryWeather ?? WeatherService.shared.latest?.weather }
     private var shake = ShakeDetector()
     /// Chosen in the menu to try one on; not saved.
     static var tryOutfit: Outfit?
@@ -177,6 +180,7 @@ final class PetController {
         timer?.invalidate()
         if let spaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver) }
         bubble.update(text: nil, above: panel.frame)
+        badge.update(nil, phase: 0, pixel: 1, beside: panel.frame)
         panel.orderOut(nil)
     }
 
@@ -231,6 +235,7 @@ final class PetController {
         } else {
             panel.orderOut(nil)
             bubble.update(text: nil, above: panel.frame)
+            badge.update(nil, phase: 0, pixel: 1, beside: panel.frame)
         }
     }
 
@@ -468,6 +473,10 @@ final class PetController {
 
         let speaks = isFirst || model.isInteracting
         bubble.update(text: isMuted || !isVisible || !speaks ? nil : model.message, above: panel.frame)
+        // Weather is the same for everyone, so only the first pet carries the card.
+        let weather = isFirst && isVisible ? shownWeather : nil
+        badge.update(weather, phase: weather?.isMoving == true ? Weather.phase(at: now) : 0,
+                     pixel: max(2, (scale / 2).rounded()), beside: panel.frame)
         updateClickThrough()
         schedule()
         if model.hasLeft { onLeft() }
@@ -498,7 +507,7 @@ final class PetController {
         case .falling, .dragged: interval = 1.0 / 30
         case _ where model.effect != nil: interval = 1.0 / 15
         case .walk: interval = 1.0 / 15
-        case .sleep: interval = 1.0 / 5
+        case .sleep: interval = isFirst && shownWeather?.isMoving == true ? 1.0 / 10 : 1.0 / 5
         case .idle, .landing, .happy, .worried, .celebrate, .sulk, .greet: interval = 1.0 / 10
         }
         if interval == timerInterval { return }

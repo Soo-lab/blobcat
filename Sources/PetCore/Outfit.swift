@@ -90,7 +90,7 @@ public enum Outfit: String, CaseIterable {
     }
 
     private static let colors: [Character: UInt32] = [
-        "r": 0xF38BA8FF, "g": 0xA6E3A1FF, "b": 0x89B4FAFF, "y": 0xF9E2AFFF, "o": 0xFAB387FF,
+        "r": 0xF38BA8FF, "R": 0xD20F39FF, "g": 0xA6E3A1FF, "b": 0x89B4FAFF, "y": 0xF9E2AFFF, "o": 0xFAB387FF,
         "p": 0xCBA6F7FF, "w": 0xFFFFFFFF, "k": 0x11111BFF, "n": 0x8B5E3CFF,
     ]
 
@@ -112,7 +112,7 @@ public enum Outfit: String, CaseIterable {
         case .diwali: return ["....y....", "...yoy...", "..yooooy.", "...ooo...", "rrrrrrrrr", ".ryryryr.", "..nnnnn.."]
         case .thanksgiving: return ["..kkkkk..", "..kkkkk..", "..kkkkk..", "..nyyyn..", "kkkkkkkkk"]
         case .hanukkah: return ["y.y.y.y.y", "w.w.w.w.w", "b.b.b.b.b", "bbbbbbbbb", "....b....", "..bbbbb.."]
-        case .christmas: return [".......ww", ".....rrww", "...rrrrr.", "..rrrrrr.", ".rrrrrrr.", "wwwwwwwww"]
+        case .christmas: return [".......ww", ".....RRww", "...RRRRR.", "..RRRRRR.", ".RRRRRRR.", "wwwwwwwww"]
         case .weekend: return ["kkkkkkkkkkk", "kwkkk.kwkkk", ".kkk...kkk."]
         }
     }
@@ -135,7 +135,7 @@ public enum Outfit: String, CaseIterable {
         case .diwali: return ("oy", "yr")
         case .thanksgiving: return ("w", "wwk")
         case .hanukkah: return ("bw", "wb")
-        case .christmas: return ("rrgg", "ggrr")
+        case .christmas: return ("RRgg", "ggRR")
         case .weekend: return ("b", "b")
         }
     }
@@ -157,7 +157,7 @@ public enum Outfit: String, CaseIterable {
         case .diwali: return ([".y.", "###", ".n."], "or")
         case .thanksgiving: return (["##.", "###", ".#n"], "on")
         case .hanukkah: return (star, "by")
-        case .christmas: return (["#.#", ".#.", "#.#"], "wb")
+        case .christmas: return ([".y.", "###", "###", ".#."], "Rg")     // baubles, not snowflakes
         case .weekend: return (["..##", "..#.", "###.", "###."], "by")
         }
     }

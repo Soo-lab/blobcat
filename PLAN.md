@@ -22,5 +22,5 @@ Native AppKit app, Swift Package, no dependencies, Command Line Tools only (no X
    `pet notify <exit code>`
 
 ## Constraints
-- No Accessibility or Screen Recording permission, no network
+- No Accessibility or Screen Recording permission. Network only for the opt-in weather
 - Under 2% CPU when idle: low tick rate, redraw only on frame change

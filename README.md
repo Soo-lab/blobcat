@@ -1,7 +1,8 @@
 # BlobCat
 
 A small blob-cat that lives on top of your Dock. A native AppKit app with no
-third-party dependencies, no web views and no network requests. It asks for no
+third-party dependencies and no web views. The only network use is the optional
+weather, described below. It asks for no
 Accessibility or Screen Recording permission.
 
 Requires macOS 13 or later and the Command Line Tools (`xcode-select --install`).
@@ -10,6 +11,10 @@ Xcode is not needed.
 On holidays and weekends the pet dresses up (**Holiday Outfits** turns it off, **Try Outfit**
 previews one). Diwali dates are listed up to 2030. Wiggle the mouse over the pet to make it
 purr; keep going and it gets dizzy.
+
+**Weather** shows on a small card beside the first pet, apart from any holiday outfit. It is off until you choose **Weather > Set City**. The city name is sent to
+[open-meteo.com](https://open-meteo.com) once, then coordinates rounded to about a kilometre
+every 30 minutes. **Turn Off Weather** forgets the city.
 
 ## Build and run
 

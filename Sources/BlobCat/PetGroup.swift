@@ -32,6 +32,8 @@ final class PetGroup {
         let saved = UserDefaults.standard.integer(forKey: "petCount")
         for _ in 0..<min(max(saved, 1), Self.maxCount) { spawn() }
         updateTimer()
+        WeatherService.shared.onChange = { [unowned self] weather in pets.first?.exclaim(weather.remark) }
+        WeatherService.shared.start()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.pets.first?.exclaim(Self.hello()) }
     }
 

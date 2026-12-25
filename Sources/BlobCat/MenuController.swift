@@ -48,6 +48,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         let automatic = item("Automatic", #selector(tryOutfit(_:)))
         automatic.state = PetController.tryOutfit == nil ? .on : .off
         menu.addItem(submenu("Try Outfit", [automatic, .separator()] + outfits))
+        menu.addItem(submenu("Weather", weatherItems()))
         for (title, key) in [("Sit Under Tabs", "underTabs"), ("Climb Screen Edges", "climbEdges"),
                              ("Holiday Outfits", "outfits")] {
             let habit = item(title, #selector(toggleHabit(_:)))
@@ -186,6 +187,54 @@ final class MenuController: NSObject, NSMenuDelegate {
 
     @objc private func tryOutfit(_ sender: NSMenuItem) {
         PetController.tryOutfit = sender.representedObject as? Outfit
+    }
+
+    private func weatherItems() -> [NSMenuItem] {
+        let service = WeatherService.shared
+        var status = "Off"
+        if let place = service.place {
+            let now = service.latest.map { "\($0.weather.title), \(Int($0.celsius.rounded()))°C" } ?? "no data yet"
+            status = "\(place.name): \(now)"
+        }
+        let header = NSMenuItem(title: status, action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        let off = item("Turn Off Weather", #selector(weatherOff))
+        off.isEnabled = service.place != nil
+        let automatic = item("Automatic", #selector(tryWeather(_:)))
+        automatic.state = PetController.tryWeather == nil ? .on : .off
+        let previews = Weather.allCases.map { weather in
+            let entry = item(weather.title, #selector(tryWeather(_:)))
+            entry.representedObject = weather
+            entry.state = PetController.tryWeather == weather ? .on : .off
+            return entry
+        }
+        return [header, item("Set City…", #selector(setCity)), off, .separator(),
+                submenu("Try Weather", [automatic, .separator()] + previews)]
+    }
+
+    @objc private func setCity() {
+        let prompt = NSAlert()
+        prompt.messageText = "City for the weather"
+        prompt.informativeText = "The city name goes to open-meteo.com, then its rounded coordinates every 30 minutes."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        prompt.accessoryView = field
+        prompt.window.initialFirstResponder = field
+        prompt.addButton(withTitle: "OK")
+        prompt.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        let answer = prompt.runModal()
+        NSApp.deactivate()
+        let city = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard answer == .alertFirstButtonReturn, !city.isEmpty else { return }
+        WeatherService.shared.setCity(city) { [weak self] found in
+            if !found { self?.alert("Could not set the city", "Check the spelling and your connection.") }
+        }
+    }
+
+    @objc private func weatherOff() { WeatherService.shared.turnOff() }
+
+    @objc private func tryWeather(_ sender: NSMenuItem) {
+        PetController.tryWeather = sender.representedObject as? Weather
     }
 
     @objc private func toggleLogin() {
