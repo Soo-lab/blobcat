@@ -33,6 +33,18 @@ final class PetController {
     private var heard: (effect: Effect?, state: PetState, message: String?) = (nil, .idle, nil)
     var isPerched: Bool { perch != nil }
     private var drawnCling: Cling?
+    private var drawnOutfit: Outfit?
+    private var shake = ShakeDetector()
+    /// Chosen in the menu to try one on; not saved.
+    static var tryOutfit: Outfit?
+    private static var dated: (at: Double, outfit: Outfit?) = (-.infinity, nil)
+
+    static func outfit(now: Double) -> Outfit? {
+        if let tryOutfit { return tryOutfit }
+        guard habit("outfits") else { return nil }
+        if now - dated.at >= 60 { dated = (now, Outfit.on(Date())) }
+        return dated.outfit
+    }
     private var ground = PetBounds(minX: 0, maxX: 0, floor: 0)
     var sitsOnWindows = UserDefaults.standard.object(forKey: "sitOnWindows") as? Bool ?? true {
         didSet {
@@ -106,6 +118,12 @@ final class PetController {
             } else {
                 model.release()
             }
+            tick()
+        }
+        view.onHover = { [unowned self] in
+            guard shake.add(x: NSEvent.mouseLocation.x, time: ProcessInfo.processInfo.systemUptime) else { return }
+            model.shaken()
+            SoundPlayer.play(.squeak)
             tick()
         }
         view.onClick = { [unowned self] in model.pet(); SoundPlayer.play(.squeak); tick() }
@@ -419,21 +437,27 @@ final class PetController {
 
         let frame = Int(animationTime * Sprite.framesPerSecond(model.state))
         let next = (state: model.state, frame: frame, right: model.facingRight)
+        let outfit = Self.outfit(now: now)
         if let effect = model.effect {
             // Effects change every tick, so they are drawn afresh and not cached.
             let base = skin.frame(next.state, index: next.frame, facingRight: next.right)
-            let art = effect.apply(to: ArtFile.canvas(base.image), time: model.effectTime)
+            let canvas = ArtFile.canvas(base.image)
+            let art = effect.apply(to: outfit?.dress(canvas) ?? canvas, time: model.effectTime)
             let frame = Frame(image: ArtFile.image(art), mirrored: false)
             current = frame
             view.layer?.contents = frame.image
             drawn = nil
-        } else if drawn == nil || drawn! != next || drawnCling != model.cling {
+        } else if drawn == nil || drawn! != next || drawnCling != model.cling || drawnOutfit != outfit {
             drawn = next
-            let art = skin.frame(next.state, index: next.frame, facingRight: next.right)
+            var art = skin.frame(next.state, index: next.frame, facingRight: next.right)
+            if let outfit {
+                art = Frame(image: ArtFile.image(outfit.dress(ArtFile.canvas(art.image))), mirrored: false)
+            }
             current = model.cling == nil ? art : turned(art)
             view.layer?.contents = current?.image
         }
         drawnCling = model.cling
+        drawnOutfit = outfit
         if panel.frame.size != panelSize {
             panel.setContentSize(panelSize)
             view.frame = NSRect(origin: .zero, size: panelSize)

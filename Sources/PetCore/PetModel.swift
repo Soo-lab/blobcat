@@ -460,6 +460,23 @@ public struct PetModel {
         say(text, for: 3)
     }
 
+    /// The mouse was wiggled over the pet: it purrs, and gets dizzy if that goes on.
+    public mutating func shaken() {
+        guard !isAirborne, !isLeaving, cling == nil, effect != .dizzy else { return }
+        isAway = false
+        if state == .happy && message == Self.purrText {
+            enter(.idle, for: Effect.dizzy.duration)
+            start(.dizzy)
+            say("Whoa…", for: 2)
+        } else {
+            enter(.happy, for: 2.5)
+            say(Self.purrText, for: 2.5)
+        }
+        isInteracting = true
+    }
+
+    static let purrText = "Purr…"
+
     public mutating func pet() {
         guard !isAirborne, !isLeaving else { return }
         isAway = false          // a click also wakes a sleeping pet

@@ -39,7 +39,17 @@ final class MenuController: NSObject, NSMenuDelegate {
         let sit = item("Sit on Windows", #selector(toggleSitting))
         sit.state = pet.sitsOnWindows ? .on : .off
         menu.addItem(sit)
-        for (title, key) in [("Sit Under Tabs", "underTabs"), ("Climb Screen Edges", "climbEdges")] {
+        let outfits = Outfit.allCases.map { outfit in
+            let entry = item(outfit.title, #selector(tryOutfit(_:)))
+            entry.representedObject = outfit
+            entry.state = PetController.tryOutfit == outfit ? .on : .off
+            return entry
+        }
+        let automatic = item("Automatic", #selector(tryOutfit(_:)))
+        automatic.state = PetController.tryOutfit == nil ? .on : .off
+        menu.addItem(submenu("Try Outfit", [automatic, .separator()] + outfits))
+        for (title, key) in [("Sit Under Tabs", "underTabs"), ("Climb Screen Edges", "climbEdges"),
+                             ("Holiday Outfits", "outfits")] {
             let habit = item(title, #selector(toggleHabit(_:)))
             habit.representedObject = key
             habit.state = PetController.habit(key) ? .on : .off
@@ -172,6 +182,10 @@ final class MenuController: NSObject, NSMenuDelegate {
             entry.state = .off
         }
         return entry
+    }
+
+    @objc private func tryOutfit(_ sender: NSMenuItem) {
+        PetController.tryOutfit = sender.representedObject as? Outfit
     }
 
     @objc private func toggleLogin() {

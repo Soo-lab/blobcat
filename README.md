@@ -7,6 +7,10 @@ Accessibility or Screen Recording permission.
 Requires macOS 13 or later and the Command Line Tools (`xcode-select --install`).
 Xcode is not needed.
 
+On holidays and weekends the pet dresses up (**Holiday Outfits** turns it off, **Try Outfit**
+previews one). Diwali dates are listed up to 2030. Wiggle the mouse over the pet to make it
+purr; keep going and it gets dizzy.
+
 ## Build and run
 
 ```sh

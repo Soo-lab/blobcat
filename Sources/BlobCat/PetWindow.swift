@@ -27,6 +27,8 @@ final class PetView: NSView {
     var onDrag: (NSPoint) -> Void = { _ in }
     var onRelease: () -> Void = {}
     var onClick: () -> Void = {}
+    /// The mouse moving over the pet with no button down.
+    var onHover: () -> Void = {}
     private(set) var isPressed = false
 
     private var pressPoint = NSPoint.zero
@@ -39,6 +41,16 @@ final class PetView: NSView {
         layer?.magnificationFilter = .nearest
         layer?.contentsGravity = .resize
     }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        // Always active: the app never has focus.
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect],
+                                       owner: self))
+    }
+
+    override func mouseMoved(with event: NSEvent) { onHover() }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
