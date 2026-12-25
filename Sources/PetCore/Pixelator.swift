@@ -1,10 +1,5 @@
-/// Turns a large picture into a 24x20 frame.
+/// Turns a large picture into a 24x20 frame, or a whole multiple of it.
 public enum Pixelator {
-    /// The subject fits this box; the rest of the frame is room for the outline.
-    private static let maxWidth = 22, maxHeight = 17
-    /// Matches the built-in sprite: row 19 is left for the outline.
-    private static let bottomRow = 18
-    private static let maxColors = 8
     private static let outline: UInt32 = 0x11111BFF
     /// How far (per channel) a pixel may be from the edge color and still count as background.
     private static let tolerance = 40
@@ -14,7 +9,11 @@ public enum Pixelator {
     private typealias RGB = (r: Int, g: Int, b: Int)
 
     /// nil if nothing but background is left.
-    public static func pixelate(_ image: PixelCanvas) -> PixelCanvas? {
+    public static func pixelate(_ image: PixelCanvas, scale resolution: Int = 1) -> PixelCanvas? {
+        // The subject fits this box; the rest is room for hops and the outline.
+        let maxWidth = Sprite.width * resolution - 2, maxHeight = 17 * resolution
+        // Like the built-in sprite, the last row is left for the outline.
+        let bottomRow = Sprite.height * resolution - 2
         let width = image.width, height = image.height, pixels = image.pixels
         let subject = subjectMask(image)
 
@@ -54,9 +53,9 @@ public enum Pixelator {
         // A very thin subject may cover no cell well; keep its best cells rather than nothing.
         let threshold = min(coverage, cells.map(\.share).max() ?? 0)
         let filled = cells.indices.filter { cells[$0].share >= threshold }
-        let colors = limitPalette(filled.map { cells[$0].color })
+        let colors = limitPalette(filled.map { cells[$0].color }, to: 8 * resolution)
 
-        var out = PixelCanvas()
+        var out = PixelCanvas(width: Sprite.width * resolution, height: Sprite.height * resolution)
         let left = (out.width - w) / 2, top = bottomRow - h + 1
         for (cell, c) in zip(filled, colors) {
             out[left + cell % w, top + cell / w] = UInt32(c.r) << 24 | UInt32(c.g) << 16 | UInt32(c.b) << 8 | 0xFF
@@ -149,7 +148,7 @@ public enum Pixelator {
 
     /// At most `maxColors` colors (k-means). Seeding with the farthest color keeps small but
     /// distinct details such as eyes.
-    private static func limitPalette(_ colors: [RGB]) -> [RGB] {
+    private static func limitPalette(_ colors: [RGB], to maxColors: Int) -> [RGB] {
         func distance(_ a: RGB, _ b: RGB) -> Int {
             (a.r - b.r) * (a.r - b.r) + (a.g - b.g) * (a.g - b.g) + (a.b - b.b) * (a.b - b.b)
         }

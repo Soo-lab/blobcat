@@ -17,6 +17,16 @@ private func whileHeld(_ pet: inout PetModel, _ events: [PetEvent]) {
 }
 
 func animationTests() {
+    do {
+        let area = PetBounds(minX: 0, maxX: 1000, floor: 0)
+        var pet = PetModel(x: 100, y: 0, width: 96, random: { 0.5 })
+        for state in [PetState.sleep, .happy, .worried, .celebrate, .sulk] {
+            pet.preview(state)
+            check(pet.state == state, "preview shows \(state)")
+            for _ in 0..<Int(PetModel.previewTime * 60) + 5 { pet.tick(dt: 1.0 / 60, bounds: area) }
+            check(pet.state == .idle, "preview of \(state) ends")
+        }
+    }
     // Low battery sticks until the battery is fine again.
     do {
         var pet = newPet()

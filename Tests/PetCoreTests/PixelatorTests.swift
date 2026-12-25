@@ -21,6 +21,13 @@ private func content(_ c: PixelCanvas) -> (x: ClosedRange<Int>, y: ClosedRange<I
 }
 
 func pixelatorTests() {
+    do {
+        var picture = PixelCanvas(width: 200, height: 200)
+        for y in 40..<160 { for x in 50..<150 { picture[x, y] = 0xFF8800FF } }
+        let art = Pixelator.pixelate(picture, scale: 2)
+        check(art?.width == 48 && art?.height == 40, "double resolution size")
+        check((0..<48).contains { art?[$0, 38] ?? 0 != 0 }, "double resolution stands on the floor")
+    }
     check(Pixelator.pixelate(picture(100, 100)) == nil, "plain background gives nil")
     check(Pixelator.pixelate(PixelCanvas(width: 50, height: 50)) == nil, "transparent image gives nil")
 

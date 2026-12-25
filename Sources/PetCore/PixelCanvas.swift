@@ -55,6 +55,15 @@ public struct PixelCanvas: Equatable {
         }
     }
 
+    /// Nearest-neighbour copy at another size.
+    public func resized(width newWidth: Int, height newHeight: Int) -> PixelCanvas {
+        var out = PixelCanvas(width: newWidth, height: newHeight)
+        for y in 0..<newHeight {
+            for x in 0..<newWidth { out[x, y] = self[x * width / newWidth, y * height / newHeight] }
+        }
+        return out
+    }
+
     /// Lays equally sized frames side by side.
     public static func strip(_ frames: [PixelCanvas]) -> PixelCanvas {
         guard let first = frames.first else { return PixelCanvas() }
@@ -133,6 +142,16 @@ public struct ArtDraft {
         checkpoint()
         frames = new
         index = 0
+    }
+
+    /// Puts a drawing into one frame. All frames share a size, so whichever side is
+    /// smaller is scaled up.
+    public mutating func setFrame(_ canvas: PixelCanvas, at position: Int) {
+        guard frames.indices.contains(position) else { return }
+        checkpoint()
+        let width = max(canvas.width, frames[0].width), height = max(canvas.height, frames[0].height)
+        frames = frames.map { $0.resized(width: width, height: height) }
+        frames[position] = canvas.resized(width: width, height: height)
     }
 
     public mutating func undo() {

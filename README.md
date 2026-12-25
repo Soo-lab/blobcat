@@ -65,6 +65,9 @@ If you move `BlobCat.app` elsewhere, update that line in `~/.zshrc`.
 
 The pet hides while its display shows something full screen, and comes back afterwards.
 
+**Play Animation** in the menu shows any animation for 5 seconds. Otherwise they
+play only on their triggers. Apple AI art is drawn at 48x40.
+
 ## Your own pixel art
 
 Choose **Custom Art > Draw Art…** for the built-in editor: pick an animation,

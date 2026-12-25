@@ -34,6 +34,12 @@ func canvasTests() {
     draft.deleteFrame()
     draft.deleteFrame()
     check(draft.frames.count == 1 && draft.index == 0, "last frame cannot be deleted")
+    var big = PixelCanvas(width: 48, height: 40)
+    big[47, 39] = blue
+    draft.setFrame(big, at: 0)
+    check(draft.current == big, "larger art replaces the frame")
+    draft.setFrame(PixelCanvas(), at: 0)
+    check(draft.current.width == 48, "smaller art is scaled up, frames stay one size")
     draft.markSaved()
     check(!draft.isDirty, "saved draft is clean")
 }

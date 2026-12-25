@@ -72,6 +72,11 @@ final class PetController {
         tick()
     }
 
+    func preview(_ animation: PetState) {
+        model.preview(animation)
+        tick()
+    }
+
     func setScale(_ newScale: CGFloat) {
         scale = newScale
         UserDefaults.standard.set(Double(newScale), forKey: "scale")

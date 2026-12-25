@@ -8,6 +8,9 @@ final class MenuController: NSObject, NSMenuDelegate {
         ("Small", 2), ("Medium", 3), ("Large", 4), ("Extra Large", 6),
     ]
 
+    /// Dragged, falling and landing are seen by picking the pet up.
+    private static let playable: [PetState] = [.idle, .walk, .sleep, .happy, .worried, .celebrate, .sulk]
+
     private let pet: PetController
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let editor: EditorWindowController
@@ -36,6 +39,12 @@ final class MenuController: NSObject, NSMenuDelegate {
             entry.state = pet.scale == size.scale ? .on : .off
             return entry
         }))
+        menu.addItem(submenu("Play Animation", Self.playable.map { state in
+            let entry = item("\(state)".capitalized, #selector(playAnimation(_:)))
+            entry.representedObject = state
+            entry.isEnabled = !pet.isHidden
+            return entry
+        }))
         menu.addItem(submenu("Custom Art", artItems()))
         menu.addItem(.separator())
         menu.addItem(loginItem())
@@ -59,6 +68,10 @@ final class MenuController: NSObject, NSMenuDelegate {
         items.forEach(menu.addItem)
         parent.submenu = menu
         return parent
+    }
+
+    @objc private func playAnimation(_ sender: NSMenuItem) {
+        if let state = sender.representedObject as? PetState { pet.preview(state) }
     }
 
     @objc private func toggleHidden() { pet.setHidden(!pet.isHidden) }

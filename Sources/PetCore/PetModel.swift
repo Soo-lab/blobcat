@@ -219,6 +219,15 @@ public struct PetModel {
         }
     }
 
+    public static let previewTime = 5.0
+
+    /// Shows an animation on demand; it normally waits for its trigger.
+    public mutating func preview(_ animation: PetState) {
+        guard !isAirborne else { return }
+        isAway = false
+        enter(animation, for: Self.previewTime)
+    }
+
     public mutating func grab() {
         velocityY = 0
         isAway = false

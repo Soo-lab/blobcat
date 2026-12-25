@@ -190,11 +190,7 @@ final class EditorModel: ObservableObject {
     /// Undoable, and goes to the frame that was selected when drawing was asked for.
     private func place(_ canvas: PixelCanvas, in target: PetState, at index: Int) {
         guard var copy = drafts[target] else { return }
-        let selected = copy.index
-        copy.index = index
-        copy.checkpoint()
-        copy.edit { $0 = canvas }
-        copy.index = selected
+        copy.setFrame(canvas, at: index)
         drafts[target] = copy
         status = "Drawn. Touch it up, then Auto-Animate All or Save."
     }

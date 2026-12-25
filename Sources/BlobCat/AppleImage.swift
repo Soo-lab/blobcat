@@ -31,14 +31,15 @@ enum AppleImage {
         do {
             let creator = try await ImageCreator()
             // On-device styles only. Never the external provider, which sends the text over the network.
-            let onDevice: [ImagePlaygroundStyle] = [.animation, .illustration, .sketch]
+            let onDevice: [ImagePlaygroundStyle] = [.illustration, .animation, .sketch]
             guard let style = onDevice.first(where: creator.availableStyles.contains) else {
                 throw Failure.unsupported
             }
-            let wording = "\(prompt). A single full-body character, side view facing right, "
-                + "centered on a plain white background, no scenery, no text."
+            // Flat colors and big features survive being shrunk to pixel art.
+            let wording = "\(prompt). Cute chibi mascot sticker, big head and big eyes, flat solid colors, "
+                + "bold simple shapes, whole body visible, facing right, plain white background."
             for try await created in creator.images(for: [.text(wording)], style: style, limit: 1) {
-                guard let canvas = Pixelator.pixelate(ArtFile.canvas(created.cgImage)) else {
+                guard let canvas = Pixelator.pixelate(ArtFile.canvas(created.cgImage), scale: 2) else {
                     throw Failure.failed("no character found in the picture. Try another description.")
                 }
                 return canvas
