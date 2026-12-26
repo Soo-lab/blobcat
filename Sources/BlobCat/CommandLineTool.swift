@@ -8,8 +8,9 @@ enum CommandLineTool {
     private static let request = Notification.Name("local.blobcat.notify")
     private static let reply = Notification.Name("local.blobcat.notify.reply")
     private static let replyTimeout: TimeInterval = 2
-    /// Only build and git results are accepted from other processes.
-    private static let accepted: [PetEvent] = [.buildSucceeded, .buildFailed, .gitCommit, .gitPush, .gitMerge]
+    /// Only build, git and Claude Code news are accepted from other processes.
+    private static let accepted: [PetEvent] = [.buildSucceeded, .buildFailed, .gitCommit, .gitPush, .gitMerge,
+                                               .claudeStart, .claudeWaiting, .claudeDone]
 
     /// Returns an exit status if `arguments` was a command, nil to launch the app.
     static func run(_ arguments: [String]) -> Int32? {
@@ -24,7 +25,7 @@ enum CommandLineTool {
             return 64    // EX_USAGE
         case .notify(let code):
             return deliver(Command.event(forExitCode: code))
-        case .git(let event):
+        case .git(let event), .claude(let event):
             return deliver(event)
         case .installHooks:
             return GitHooks.install()

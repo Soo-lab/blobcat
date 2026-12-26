@@ -6,4 +6,5 @@ public enum PetEvent: String, Equatable, CaseIterable {
     case breakDue
     case buildSucceeded, buildFailed
     case gitCommit, gitPush, gitMerge
+    case claudeStart, claudeWaiting, claudeDone
 }

@@ -24,6 +24,11 @@ func outfitTests() {
     for outfit in Outfit.allCases {
         check(outfit.dress(body) != body, "\(outfit) is visible")
     }
+    var sleeper = body
+    for x in 17..<23 { sleeper[x, 1] = 0x89B4FAFF }        // a z floating above
+    let dressedSleeper = Outfit.christmas.dress(sleeper), dressedBody = Outfit.christmas.dress(body)
+    check((0..<20).allSatisfy { y in (0..<16).allSatisfy { dressedSleeper[$0, y] == dressedBody[$0, y] } },
+          "a floating z does not lift the hat")
     let empty = PixelCanvas(width: 24, height: 20)
     check(Outfit.christmas.dress(empty) == empty, "nothing to dress")
 

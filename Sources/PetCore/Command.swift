@@ -5,6 +5,7 @@ public enum Command: Equatable {
     case notify(exitCode: Int)
     case git(PetEvent)
     case installHooks
+    case claude(PetEvent)
     case help
     /// Bad usage, with a sentence saying what was wrong.
     case invalid(String)
@@ -13,6 +14,7 @@ public enum Command: Equatable {
         usage: pet notify <exit code>
                pet git install            (in a repository: react to commits and pushes)
                pet git commit|merge|push
+               pet claude start|waiting|done
                pet help
 
         Tell the running BlobCat how a command went, for example:
@@ -46,6 +48,13 @@ public enum Command: Equatable {
             case "merge": return .git(.gitMerge)
             case "push": return .git(.gitPush)
             default: return .invalid("git takes install, commit, merge or push")
+            }
+        case "claude":
+            switch arguments.count == 2 ? arguments[1] : "" {
+            case "start": return .claude(.claudeStart)
+            case "waiting": return .claude(.claudeWaiting)
+            case "done": return .claude(.claudeDone)
+            default: return .invalid("claude takes start, waiting or done")
             }
         default:
             return .invalid("unknown command '\(first)'")

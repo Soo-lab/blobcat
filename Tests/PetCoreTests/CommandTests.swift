@@ -24,6 +24,8 @@ func commandTests() {
     check(parse(["git", "commit"]) == .git(.gitCommit), "git commit")
     check(parse(["git", "push"], as: app) == .git(.gitPush), "hooks call the app binary")
     check(parse(["git", "install"]) == .installHooks, "install hooks")
+    check(parse(["claude", "done"]) == .claude(.claudeDone), "claude done")
+    check(isInvalid(parse(["claude"])), "bad claude usage")
     check(isInvalid(parse(["git"])) && isInvalid(parse(["git", "rebase"])), "bad git usage")
     check(parse([]) == .help, "bare pet shows help")
     check(parse([], as: "pet") == .help, "bare pet found on PATH")

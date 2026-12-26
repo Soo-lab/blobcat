@@ -16,6 +16,11 @@ purr; keep going and it gets dizzy.
 [open-meteo.com](https://open-meteo.com) once, then coordinates rounded to about a kilometre
 every 30 minutes. **Turn Off Weather** forgets the city.
 
+**Claude Code** hooks can call `pet claude start|waiting|done`, so the pet shows when Claude
+is working, needs you or has finished. Add them to `~/.claude/settings.json` under `hooks`:
+`UserPromptSubmit`, `PermissionRequest` and `Stop`, each running for example
+`pet claude done >/dev/null 2>&1 || true`.
+
 ## Build and run
 
 ```sh

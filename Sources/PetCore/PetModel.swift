@@ -214,6 +214,12 @@ public struct PetModel {
                            duration: 2.5, textDuration: 3, priority: 2))
         case .gitPush:
             react(Reaction(state: .happy, text: "Pushing!", duration: 2.5, textDuration: 3, priority: 2))
+        case .claudeStart:
+            react(Reaction(state: .happy, text: "Thinking...", duration: 1.5, textDuration: 3, priority: 2))
+        case .claudeWaiting:
+            react(Reaction(state: .happy, text: "Claude needs you!", duration: 4, textDuration: 10, priority: 2))
+        case .claudeDone:
+            react(Reaction(state: .celebrate, text: "Claude's done!", duration: 3, textDuration: 5, priority: 2))
         case .buildFailed:
             react(Reaction(state: .sulk, text: Self.failureText, duration: Self.sulkTime,
                            textDuration: Self.messageTime, priority: 2))

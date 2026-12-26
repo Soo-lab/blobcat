@@ -162,17 +162,44 @@ public enum Outfit: String, CaseIterable {
         }
     }
 
+    /// Which pixels belong to the largest connected shape.
+    private static func body(of frame: PixelCanvas) -> [Bool] {
+        let width = frame.width
+        var seen = [Bool](repeating: false, count: frame.pixels.count)
+        var largest: [Int] = []
+        for start in frame.pixels.indices where !seen[start] && frame.pixels[start] != 0 {
+            var shape = [start]
+            seen[start] = true
+            var next = 0
+            while next < shape.count {
+                let i = shape[next]
+                next += 1
+                let x = i % width
+                for j in [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i - width, i + width]
+                where frame.pixels.indices.contains(j) && !seen[j] && frame.pixels[j] != 0 {
+                    seen[j] = true
+                    shape.append(j)
+                }
+            }
+            if shape.count > largest.count { largest = shape }
+        }
+        var mask = [Bool](repeating: false, count: frame.pixels.count)
+        largest.forEach { mask[$0] = true }
+        return mask
+    }
+
     /// The frame with the outfit on: hats on top of the head, sunglasses over the eyes.
     public func dress(_ frame: PixelCanvas) -> PixelCanvas {
         let unit = max(1, frame.height / Sprite.height)
-        // Rows with only a few pixels are z's and sparkles, not the head.
+        // Measure the body alone, so z's and sparkles are not taken for the head.
+        let body = Self.body(of: frame)
         let rows = (0..<frame.height).filter { y in
-            (0..<frame.width).filter { frame[$0, y] != 0 }.count >= 4 * unit
+            (0..<frame.width).filter { body[y * frame.width + $0] }.count >= 4 * unit
         }
         guard let top = rows.first, let bottom = rows.last else { return frame }
         var sum = 0, count = 0
         for y in top...min(bottom, top + (bottom - top) / 3) {
-            for x in 0..<frame.width where frame[x, y] != 0 {
+            for x in 0..<frame.width where body[y * frame.width + x] {
                 sum += x
                 count += 1
             }
@@ -186,6 +213,9 @@ public enum Outfit: String, CaseIterable {
         var out = frame
         /// Only fills empty pixels, so nothing covers the face.
         func scatter(_ x: Int, _ y: Int, _ color: Character) {
+            // Skipped altogether where something is already there, such as a z or a cloud.
+            let w = sparkle.shape[0].count * unit, h = sparkle.shape.count * unit
+            guard (y..<y + h).allSatisfy({ py in (x..<x + w).allSatisfy { frame[$0, py] == 0 } }) else { return }
             for (dy, row) in sparkle.shape.enumerated() {
                 for (dx, mark) in row.enumerated() where mark != "." {
                     let ink = Self.colors[mark] ?? Self.colors[color]!
